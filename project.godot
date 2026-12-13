@@ -1,0 +1,27 @@
+; Engine configuration file.
+
+config_version=5
+
+[application]
+
+config/name="Directorate"
+config/features=PackedStringArray("4.8")
+
+[display]
+
+window/size/viewport_width=1280
+window/size/viewport_height=720
+
+[editor_plugins]
+
+enabled=PackedStringArray("res://addons/gdUnit4/plugin.cfg")
+
+[layer_names]
+
+3d_physics/layer_1="terrain"
+3d_physics/layer_2="units"
+
+[navigation]
+
+; Workaround for godotengine/godot#125820 (a rebaked navmesh can be lost), see issue #6.
+world/region_use_async_iterations=false
