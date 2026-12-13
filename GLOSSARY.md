@@ -19,6 +19,10 @@ _Avoid_: Player, team, army
 **Mirror match**:
 A Skirmish in which both Sides play the same Faction.
 
+**Defeat**:
+The end of a Skirmish for a Side: it owns no Structures left on the map, or it surrenders. The other Side wins.
+_Avoid_: Elimination, game over, loss
+
 **Entity**:
 Anything on the map that belongs to a Side: either a Unit or a Structure.
 _Avoid_: Object, actor, thing
