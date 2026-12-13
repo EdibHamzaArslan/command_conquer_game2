@@ -15,8 +15,31 @@ var selection: Array[Unit] = []
 
 ## Where the left button went down, while it is held.
 var _press_position: Variant = null
+## The Units currently drawn as selected, to sync the selection rings with `selection`.
+var _shown: Array[Unit] = []
+var _drag_box := ColorRect.new()
 
 @onready var _skirmish: Skirmish = get_parent()
+
+
+func _ready() -> void:
+	var layer := CanvasLayer.new()
+	_drag_box.color = Color(0.6, 0.9, 0.6, 0.2)
+	_drag_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_drag_box.visible = false
+	layer.add_child(_drag_box)
+	add_child(layer)
+
+
+func _process(_delta: float) -> void:
+	if _shown == selection:
+		return
+	for unit in _shown:
+		if is_instance_valid(unit):
+			unit.show_selected(false)
+	for unit in selection:
+		unit.show_selected(true)
+	_shown = selection.duplicate()
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -26,6 +49,12 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif _press_position != null:
 			_select(_press_position, event.position, event.shift_pressed)
 			_press_position = null
+			_drag_box.visible = false
+	elif event is InputEventMouseMotion and _press_position != null:
+		var box := Rect2(_press_position, Vector2.ZERO).expand(event.position)
+		_drag_box.visible = _press_position.distance_to(event.position) > DRAG_THRESHOLD_PX
+		_drag_box.position = box.position
+		_drag_box.size = box.size
 	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT and event.pressed:
 		_order_move(event.position)
 	elif event.is_action_pressed("ui_cancel"):

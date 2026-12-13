@@ -78,7 +78,7 @@ func _place() -> void:
 func _edge_pan_direction() -> Vector2:
 	var rect := get_viewport().get_visible_rect()
 	var mouse := get_viewport().get_mouse_position()
-	if not rect.has_point(mouse):
+	if not get_window().has_focus() or not rect.has_point(mouse):
 		return Vector2.ZERO
 	var direction := Vector2.ZERO
 	if mouse.x <= rect.position.x + EDGE_MARGIN_PX:

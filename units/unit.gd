@@ -8,9 +8,13 @@ var side: Side
 var type: UnitType
 
 @onready var _agent: NavigationAgent3D = $NavigationAgent3D
+@onready var _view: MeshInstance3D = $View
 
 
 func _ready() -> void:
+	var material := StandardMaterial3D.new()
+	material.albedo_color = side.color
+	_view.material_override = material
 	_agent.max_speed = type.speed
 	_agent.radius = type.radius
 	_agent.target_position = global_position
@@ -34,3 +38,8 @@ func _physics_process(_delta: float) -> void:
 func _on_velocity_computed(safe_velocity: Vector3) -> void:
 	velocity = safe_velocity
 	move_and_slide()
+
+
+## Shows or hides the selection ring. Visual only; no rule reads it.
+func show_selected(on: bool) -> void:
+	$View/SelectionRing.visible = on

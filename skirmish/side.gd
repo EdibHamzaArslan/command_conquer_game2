@@ -4,10 +4,13 @@ extends RefCounted
 ## both the human and the AI act (ADR-0002); issued Orders apply immediately.
 
 var name: String
+## Team colour for this Side's Entities (placeholder until issue #18).
+var color: Color
 
 
-func _init(p_name: String) -> void:
+func _init(p_name: String, p_color: Color) -> void:
 	name = p_name
+	color = p_color
 
 
 ## Orders `units` to move to `target`. Returns false and changes nothing if the Order is invalid.

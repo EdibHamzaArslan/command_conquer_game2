@@ -4,8 +4,8 @@ extends Node3D
 
 const UNIT_SCENE := preload("res://units/unit.tscn")
 
-var blue := Side.new("Blue")
-var red := Side.new("Red")
+var blue := Side.new("Blue", Color(0.2, 0.45, 0.95))
+var red := Side.new("Red", Color(0.9, 0.2, 0.2))
 ## Every live Unit of every Side.
 var units: Array[Unit] = []
 
