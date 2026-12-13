@@ -88,3 +88,18 @@ func test_the_human_sides_vision_is_drawn_through_the_fog_tex_global() -> void:
 	assert_array(RenderingServer.global_shader_parameter_get_list()).contains([&"fog_tex"])
 	assert_int(skirmish.fog.get_width()).is_equal(Vision.CELLS)
 	assert_int(skirmish.fog.get_height()).is_equal(Vision.CELLS)
+
+
+func test_an_enemy_unit_is_drawn_exactly_while_the_human_side_sees_it() -> void:
+	var runner := scene_runner(SKIRMISH)
+	var skirmish: Skirmish = runner.scene()
+	skirmish.spawn_unit(skirmish.blue, RIFLE_SQUAD, Vector3(40, 0, 128))
+	var red := skirmish.spawn_unit(skirmish.red, RIFLE_SQUAD, Vector3(40 + RIFLE_SQUAD.vision_range + 6, 0, 128))
+	await _ticks(UPDATE_TICKS + 1)
+
+	skirmish.red.order_move([red], Vector3(44, 0, 128))
+	for tick in 120:
+		await get_tree().physics_frame
+		assert_bool(red.get_node("View").visible) \
+				.override_failure_message("tick %d: drawn state and sees() disagree" % tick) \
+				.is_equal(skirmish.blue.vision.sees(red.global_position))

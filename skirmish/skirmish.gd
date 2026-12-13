@@ -46,6 +46,14 @@ func _physics_process(_delta: float) -> void:
 	_tick += 1
 
 
+## Draws an enemy Unit only while the human Side sees it. Runs every frame, after the physics
+## steps have moved every Unit, so what is drawn always matches what the rules see (ADR-0003).
+func _process(_delta: float) -> void:
+	for unit in units:
+		if unit.side != human:
+			unit.show_seen(human.vision.sees(unit.global_position))
+
+
 func _update_vision(side: Side) -> void:
 	var centres := PackedVector3Array()
 	var radii := PackedFloat32Array()
@@ -56,6 +64,3 @@ func _update_vision(side: Side) -> void:
 	side.vision.update(centres, radii)
 	if side == human:
 		fog.update(human.vision.current)
-		for unit in units:
-			if unit.side != human:
-				unit.show_seen(human.vision.sees(unit.global_position))
