@@ -70,6 +70,22 @@ The kind of harm a Weapon deals, which decides how effective it is against each 
 The category of protection every Entity has, which decides how much each Damage type hurts it.
 _Avoid_: Armor, armor type, defence type
 
+**Vision**:
+The ground a Side currently sees: the union of its Entities' vision ranges. A Side can act only on enemies in its Vision.
+_Avoid_: Sight, line of sight, LOS
+
+**Shroud**:
+Ground a Side has never seen.
+_Avoid_: Black fog, unexplored fog
+
+**Fog**:
+Ground a Side has seen before but does not see now. Once seen, ground never returns to Shroud.
+_Avoid_: Fog of war (as a state of ground)
+
+**Ghost**:
+The last-known image of an enemy Structure under Fog, shown to a Side but never acted on. It stays until the Side sees that ground again.
+_Avoid_: Memory, remembered building, snapshot
+
 **Order**:
 An instruction a Side gives its Units, such as move, attack, Attack-move, gather or stop. A Unit carries out one Order at a time. The one armed Structure, the turret, also takes attack Orders; no other Structure takes Orders.
 _Avoid_: Command, action
