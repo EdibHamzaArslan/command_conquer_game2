@@ -1,0 +1,32 @@
+[gd_scene load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://skirmish/skirmish.gd" id="1"]
+[ext_resource type="PackedScene" path="res://map/map.tscn" id="2"]
+[ext_resource type="Script" path="res://camera/rts_camera.gd" id="3"]
+[ext_resource type="Script" path="res://human/human_input.gd" id="4"]
+
+[sub_resource type="Environment" id="Env_1"]
+background_mode = 1
+background_color = Color(0.55, 0.65, 0.75, 1)
+ambient_light_source = 2
+ambient_light_color = Color(0.75, 0.78, 0.85, 1)
+ambient_light_energy = 0.6
+
+[node name="Skirmish" type="Node3D"]
+script = ExtResource("1")
+
+[node name="Map" parent="." instance=ExtResource("2")]
+
+[node name="Camera" type="Camera3D" parent="."]
+script = ExtResource("3")
+
+[node name="HumanInput" type="Node" parent="." node_paths=PackedStringArray("camera")]
+script = ExtResource("4")
+camera = NodePath("../Camera")
+
+[node name="Sun" type="DirectionalLight3D" parent="."]
+transform = Transform3D(0.866, -0.354, 0.354, 0, 0.707, 0.707, -0.5, -0.612, 0.612, 0, 30, 0)
+shadow_enabled = true
+
+[node name="Environment" type="WorldEnvironment" parent="."]
+environment = SubResource("Env_1")
