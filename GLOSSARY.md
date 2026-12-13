@@ -1,0 +1,28 @@
+# Game
+
+An original real-time strategy game: a near-future conflict where players build a base, run an economy, and field an army to destroy the opponent.
+
+## Language
+
+**Faction**:
+A playable side with its own identity, roster, and look.
+_Avoid_: Army, race, nation, team
+
+**Skirmish**:
+A single match on one map between the player and one or more AI opponents, outside any campaign.
+_Avoid_: Game, battle, mission
+
+**Mirror match**:
+A Skirmish in which both sides play the same Faction.
+
+**Entity**:
+Anything on the map that belongs to a side: either a Unit or a Structure.
+_Avoid_: Object, actor, thing
+
+**Unit**:
+An Entity that moves and takes orders, such as a tank, infantry, or harvester.
+_Avoid_: Troop, soldier (as a general term)
+
+**Structure**:
+An Entity fixed in place on the map, such as an HQ, factory, or turret.
+_Avoid_: Building (as a noun), base piece
