@@ -5,5 +5,7 @@ extends Resource
 @export var display_name := ""
 ## Top speed in m/s.
 @export var speed := 5.0
-## Footprint radius in m, used for avoidance and selection.
+## Body radius in m: collision, avoidance and the drawn body.
 @export var radius := 0.6
+## Body height in m: collision, the drawn body and click-picking.
+@export var height := 1.8
