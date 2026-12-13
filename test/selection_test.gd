@@ -239,10 +239,19 @@ func test_slow_taps_do_not_centre_the_camera() -> void:
 	assert_vector(camera.focus).is_equal(Vector3(120, 0, 60))
 
 
+## Waits until the human Side's Vision has updated around its Units (every 12 physics ticks).
+func vision_updated() -> void:
+	for i in 120:
+		if skirmish.human.vision.sees(skirmish.units[0].global_position):
+			return
+		await get_tree().physics_frame
+
+
 func test_right_click_on_a_seen_enemy_orders_an_attack() -> void:
 	var unit := skirmish.spawn_unit(skirmish.blue, RIFLE_SQUAD, Vector3(40, 0, 128))
 	var enemy := skirmish.spawn_unit(skirmish.red, RIFLE_SQUAD, Vector3(60, 0, 128))
-	await runner.simulate_frames(15)  # the human Side's Vision updates
+	await vision_updated()
+	assert_bool(skirmish.human.vision.sees(enemy.global_position)).is_true()
 	await click(screen_of(unit))
 
 	await click(screen_of(enemy), MOUSE_BUTTON_RIGHT)
@@ -254,7 +263,9 @@ func test_right_click_on_a_seen_enemy_orders_an_attack() -> void:
 func test_right_click_on_an_unseen_enemy_moves_there() -> void:
 	var unit := skirmish.spawn_unit(skirmish.blue, RIFLE_SQUAD, Vector3(40, 0, 128))
 	var enemy := skirmish.spawn_unit(skirmish.red, RIFLE_SQUAD, Vector3(40 + RIFLE_SQUAD.vision_range + 6, 0, 128))
-	await runner.simulate_frames(15)
+	await vision_updated()
+	assert_bool(skirmish.human.vision.sees(unit.global_position)).is_true()  # Vision did update
+	assert_bool(skirmish.human.vision.sees(enemy.global_position)).is_false()
 	await click(screen_of(unit))
 
 	await click(screen_of(enemy), MOUSE_BUTTON_RIGHT)
