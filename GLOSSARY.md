@@ -12,11 +12,15 @@ _Avoid_: Army, race, nation, team
 A single match on one map between the player and one or more AI opponents, outside any campaign.
 _Avoid_: Game, battle, mission
 
+**Side**:
+A participant in a Skirmish (the human or an AI) that owns Entities and plays one Faction.
+_Avoid_: Player, team, army
+
 **Mirror match**:
-A Skirmish in which both sides play the same Faction.
+A Skirmish in which both Sides play the same Faction.
 
 **Entity**:
-Anything on the map that belongs to a side: either a Unit or a Structure.
+Anything on the map that belongs to a Side: either a Unit or a Structure.
 _Avoid_: Object, actor, thing
 
 **Unit**:
