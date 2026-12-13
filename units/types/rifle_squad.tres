@@ -1,6 +1,17 @@
-[gd_resource type="Resource" script_class="UnitType" load_steps=2 format=3]
+[gd_resource type="Resource" script_class="UnitType" load_steps=4 format=3]
 
 [ext_resource type="Script" path="res://units/unit_type.gd" id="1"]
+[ext_resource type="Script" path="res://combat/weapon_type.gd" id="2"]
+
+[sub_resource type="Resource" id="Weapon_1"]
+script = ExtResource("2")
+damage = 10.0
+damage_type = 0
+attack_range = 18.0
+cooldown = 1.0
+shot_delay = 0.2
+splash_radius = 0.0
+fires_while_moving = false
 
 [resource]
 script = ExtResource("1")
@@ -9,3 +20,6 @@ speed = 5.0
 radius = 0.6
 height = 1.8
 vision_range = 24.0
+max_hp = 100.0
+armour_class = 0
+weapon = SubResource("Weapon_1")

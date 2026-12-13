@@ -94,6 +94,14 @@ _Avoid_: Command, action
 An order to move to a point while engaging any enemy met on the way, then carry on to the point.
 _Avoid_: A-move, aggressive move
 
+**Leash**:
+The limit on an idle Unit's chase: past a set distance from the spot where it last came to rest, it drops its target and walks back to that spot.
+_Avoid_: Tether, guard radius
+
+**Splash**:
+Damage a Weapon also deals, in full, to every enemy within a radius of where its shot lands. Only some Weapons have it.
+_Avoid_: Area damage, AoE
+
 **Wave**:
 A group of an AI Side's Units sent together to attack.
 _Avoid_: Push, rush, assault

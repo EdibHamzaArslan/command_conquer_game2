@@ -237,3 +237,61 @@ func test_slow_taps_do_not_centre_the_camera() -> void:
 	await tap(KEY_7)
 
 	assert_vector(camera.focus).is_equal(Vector3(120, 0, 60))
+
+
+## Waits until the human Side's Vision has updated around its Units (every 12 physics ticks).
+func vision_updated() -> void:
+	for i in 120:
+		if skirmish.human.vision.sees(skirmish.units[0].global_position):
+			return
+		await get_tree().physics_frame
+
+
+func test_right_click_on_a_seen_enemy_orders_an_attack() -> void:
+	var unit := skirmish.spawn_unit(skirmish.blue, RIFLE_SQUAD, Vector3(40, 0, 128))
+	var enemy := skirmish.spawn_unit(skirmish.red, RIFLE_SQUAD, Vector3(60, 0, 128))
+	await vision_updated()
+	assert_bool(skirmish.human.vision.sees(enemy.global_position)).is_true()
+	await click(screen_of(unit))
+
+	await click(screen_of(enemy), MOUSE_BUTTON_RIGHT)
+
+	assert_int(unit.order).is_equal(Unit.Order.ATTACK)
+	assert_object(unit.target).is_same(enemy)
+
+
+func test_right_click_on_an_unseen_enemy_moves_there() -> void:
+	var unit := skirmish.spawn_unit(skirmish.blue, RIFLE_SQUAD, Vector3(40, 0, 128))
+	var enemy := skirmish.spawn_unit(skirmish.red, RIFLE_SQUAD, Vector3(40 + RIFLE_SQUAD.vision_range + 6, 0, 128))
+	await vision_updated()
+	assert_bool(skirmish.human.vision.sees(unit.global_position)).is_true()  # Vision did update
+	assert_bool(skirmish.human.vision.sees(enemy.global_position)).is_false()
+	await click(screen_of(unit))
+
+	await click(screen_of(enemy), MOUSE_BUTTON_RIGHT)
+
+	assert_int(unit.order).is_equal(Unit.Order.MOVE)
+
+
+func test_ctrl_right_click_on_the_ground_orders_an_attack_move() -> void:
+	var unit := skirmish.spawn_unit(skirmish.blue, RIFLE_SQUAD, Vector3(40, 0, 128))
+	await runner.simulate_frames(2)
+	await click(screen_of(unit))
+
+	runner.simulate_key_press(KEY_CTRL)
+	await click(camera.unproject_position(Vector3(46, 0, 122)), MOUSE_BUTTON_RIGHT)
+	runner.simulate_key_release(KEY_CTRL)
+
+	assert_int(unit.order).is_equal(Unit.Order.ATTACK_MOVE)
+
+
+func test_a_unit_that_dies_drops_out_of_the_selection() -> void:
+	var a := skirmish.spawn_unit(skirmish.blue, RIFLE_SQUAD, Vector3(38, 0, 128))
+	var b := skirmish.spawn_unit(skirmish.blue, RIFLE_SQUAD, Vector3(44, 0, 128))
+	await select([a, b])
+
+	b.take_hit(1000.0, null)
+	await click(camera.unproject_position(Vector3(40, 0, 120)), MOUSE_BUTTON_RIGHT)
+
+	assert_array(human.selection).contains_exactly([a])
+	assert_int(a.order).is_equal(Unit.Order.MOVE)

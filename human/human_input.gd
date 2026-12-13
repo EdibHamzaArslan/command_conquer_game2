@@ -1,6 +1,8 @@
 class_name HumanInput
 extends Node
-## The human's hands on the Skirmish: turns mouse and number keys into a selection and Orders (issue #11).
+## The human's hands on the Skirmish: turns mouse and number keys into a selection and Orders
+## (issues #11, #5). Right-click orders a move, or an attack on a seen enemy; Ctrl+right-click
+## on the ground orders an Attack-move. (A is taken: WASD pans the camera.)
 ## Orders go through the human Side's gate, the same one the AI uses (ADR-0002).
 
 ## How far from a Unit's on-screen body a click may land and still pick it.
@@ -39,6 +41,7 @@ func _ready() -> void:
 
 
 func _process(_delta: float) -> void:
+	selection.assign(_live(selection))
 	if _shown == selection:
 		return
 	for unit in _shown:
@@ -63,7 +66,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		_drag_box.position = box.position
 		_drag_box.size = box.size
 	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT and event.pressed:
-		_order_move(event.position)
+		_order(event.position, event.ctrl_pressed)
 	elif event is InputEventKey and event.pressed and not event.echo and event.keycode >= KEY_1 and event.keycode <= KEY_9:
 		_on_group_key(event.keycode, event.ctrl_pressed, event.shift_pressed)
 	elif event.is_action_pressed("ui_cancel"):
@@ -73,8 +76,8 @@ func _unhandled_input(event: InputEvent) -> void:
 ## Ctrl+N saves the selection as group N, Shift+N adds the selection to it, and N recalls it.
 ## Tapping N twice quickly also centres the camera on the group.
 func _on_group_key(key: Key, ctrl: bool, shift: bool) -> void:
-	var group: Array[Unit] = _groups.get(key, [] as Array[Unit])
-	group = group.filter(is_instance_valid)
+	var group: Array[Unit] = []
+	group.assign(_live(_groups.get(key, [])))
 	if ctrl:
 		_groups[key] = selection.duplicate()
 	elif shift:
@@ -99,17 +102,35 @@ static func _centroid(units: Array[Unit]) -> Vector3:
 	return sum / units.size()
 
 
-func _order_move(screen_position: Vector2) -> void:
+## Orders the selection at `screen_position`: an attack on the seen enemy drawn there, otherwise
+## a move (or with `attack_move`, an Attack-move) to the ground there.
+func _order(screen_position: Vector2, attack_move: bool) -> void:
+	selection.assign(_live(selection))  # one dead Unit would make the gate refuse the whole Order
+	if selection.is_empty():
+		return
+	var enemy := _unit_at(screen_position, _seen_enemies())
+	if enemy:
+		_skirmish.human.order_attack(selection, enemy)
+		return
 	var target: Variant = camera.ground_point(screen_position)
-	if target != null and not selection.is_empty():
+	if target == null:
+		return
+	if attack_move:
+		_skirmish.human.order_attack_move(selection, Map.clamp_to_bounds(target))
+	else:
 		_skirmish.human.order_move(selection, Map.clamp_to_bounds(target))
+
+
+## The Units in `units` that are still alive: a Unit may die or be freed while held here.
+static func _live(units: Array) -> Array:
+	return units.filter(func(unit: Variant) -> bool: return is_instance_valid(unit) and unit.is_alive())
 
 
 ## A click picks one Unit, a drag picks every Unit in the box. Without Shift the pick replaces
 ## the selection; with Shift a click toggles its Unit and a drag adds its Units (issue #11).
 func _select(from: Vector2, to: Vector2, shift: bool) -> void:
 	if from.distance_to(to) <= DRAG_THRESHOLD_PX:
-		var unit := _unit_at(to)
+		var unit := _unit_at(to, _own_units())
 		if not shift:
 			selection.assign([unit] if unit else [])
 		elif unit in selection:
@@ -130,11 +151,11 @@ func _units_in_box(box: Rect2) -> Array[Unit]:
 		return box.has_point(camera.unproject_position(unit.global_position)))
 
 
-## The human Side's Unit drawn nearest `screen_position`, or null if none is close enough.
-func _unit_at(screen_position: Vector2) -> Unit:
+## The Unit among `units` drawn nearest `screen_position`, or null if none is close enough.
+func _unit_at(screen_position: Vector2, units: Array[Unit]) -> Unit:
 	var best: Unit = null
 	var best_distance := PICK_RADIUS_PX
-	for unit in _own_units():
+	for unit in units:
 		var feet := camera.unproject_position(unit.global_position)
 		var head := camera.unproject_position(unit.global_position + Vector3.UP * unit.type.height)
 		var distance := screen_position.distance_to(Geometry2D.get_closest_point_to_segment(screen_position, feet, head))
@@ -146,3 +167,9 @@ func _unit_at(screen_position: Vector2) -> Unit:
 
 func _own_units() -> Array[Unit]:
 	return _skirmish.units.filter(func(unit: Unit) -> bool: return unit.side == _skirmish.human)
+
+
+## The enemy Units the human Side sees now: the only ones it may pick (ADR-0003).
+func _seen_enemies() -> Array[Unit]:
+	return _skirmish.units.filter(func(unit: Unit) -> bool:
+		return unit.side != _skirmish.human and _skirmish.human.vision.sees(unit.global_position))
