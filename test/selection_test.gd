@@ -109,3 +109,131 @@ func test_escape_clears_the_selection() -> void:
 	await runner.await_input_processed()
 
 	assert_array(human.selection).is_empty()
+
+
+
+## Taps a key with exactly the given modifiers held. The runner's own key helpers carry
+## modifiers over into every later event, so these tests send keys straight to Input.
+func tap(keycode: Key, ctrl := false, shift := false) -> void:
+	for pressed in [true, false]:
+		var event := InputEventKey.new()
+		event.keycode = keycode
+		event.pressed = pressed
+		event.ctrl_pressed = ctrl
+		event.shift_pressed = shift
+		Input.parse_input_event(event)
+	Input.flush_buffered_events()
+	await runner.await_input_processed()
+
+
+## Shift-clicks at `at`, sent straight to Input for the same reason as `tap`.
+func shift_click(at: Vector2) -> void:
+	for pressed in [true, false]:
+		var event := InputEventMouseButton.new()
+		event.button_index = MOUSE_BUTTON_LEFT
+		event.position = at
+		event.pressed = pressed
+		event.shift_pressed = true
+		Input.parse_input_event(event)
+	Input.flush_buffered_events()
+	await runner.await_input_processed()
+
+
+## Selects exactly `units` with a box drag around them (no other Unit may sit in between).
+func select(units: Array[Unit]) -> void:
+	await runner.simulate_frames(2)
+	var box := Rect2(screen_of(units[0]), Vector2.ZERO)
+	for unit in units:
+		box = box.expand(screen_of(unit))
+	await drag(box.position - Vector2(20, 20), box.end + Vector2(20, 20))
+
+
+func test_ctrl_number_saves_the_selection_and_number_recalls_it() -> void:
+	var a := skirmish.spawn_unit(skirmish.blue, RIFLE_SQUAD, Vector3(38, 0, 128))
+	var b := skirmish.spawn_unit(skirmish.blue, RIFLE_SQUAD, Vector3(44, 0, 128))
+	await select([a, b])
+
+	await tap(KEY_1, true)
+	await tap(KEY_ESCAPE)
+	await tap(KEY_1)
+
+	assert_array(human.selection).contains_exactly_in_any_order([a, b])
+
+
+func test_shift_number_adds_the_selection_to_the_group() -> void:
+	var a := skirmish.spawn_unit(skirmish.blue, RIFLE_SQUAD, Vector3(38, 0, 128))
+	var b := skirmish.spawn_unit(skirmish.blue, RIFLE_SQUAD, Vector3(44, 0, 128))
+	await select([a])
+	await tap(KEY_2, true)
+
+	await select([a, b])
+	await tap(KEY_2, false, true)
+	await tap(KEY_ESCAPE)
+	await tap(KEY_2)
+
+	assert_array(human.selection).contains_exactly_in_any_order([a, b])
+
+
+func test_changing_a_recalled_selection_leaves_the_group_alone() -> void:
+	var a := skirmish.spawn_unit(skirmish.blue, RIFLE_SQUAD, Vector3(38, 0, 128))
+	var b := skirmish.spawn_unit(skirmish.blue, RIFLE_SQUAD, Vector3(44, 0, 128))
+	await select([a])
+	await tap(KEY_3, true)
+	await tap(KEY_3)
+
+	await shift_click(screen_of(b))
+	assert_array(human.selection).contains_exactly_in_any_order([a, b])
+	await tap(KEY_ESCAPE)
+	await tap(KEY_3)
+
+	assert_array(human.selection).contains_exactly([a])
+
+
+func test_recalling_an_empty_group_keeps_the_selection() -> void:
+	var a := skirmish.spawn_unit(skirmish.blue, RIFLE_SQUAD, Vector3(38, 0, 128))
+	await select([a])
+
+	await tap(KEY_4)
+
+	assert_array(human.selection).contains_exactly([a])
+
+
+func test_a_group_forgets_its_destroyed_units() -> void:
+	var a := skirmish.spawn_unit(skirmish.blue, RIFLE_SQUAD, Vector3(38, 0, 128))
+	var b := skirmish.spawn_unit(skirmish.blue, RIFLE_SQUAD, Vector3(44, 0, 128))
+	await select([a, b])
+	await tap(KEY_5, true)
+	await tap(KEY_ESCAPE)
+
+	b.free()
+	await tap(KEY_5)
+	await runner.simulate_frames(1)  # the selection rings redraw without touching the freed Unit
+
+	assert_array(human.selection).contains_exactly([a])
+
+
+func test_double_tapping_a_group_centres_the_camera_on_it() -> void:
+	var a := skirmish.spawn_unit(skirmish.blue, RIFLE_SQUAD, Vector3(38, 0, 128))
+	var b := skirmish.spawn_unit(skirmish.blue, RIFLE_SQUAD, Vector3(44, 0, 132))
+	await select([a, b])
+	await tap(KEY_6, true)
+	camera.focus = Vector3(120, 0, 60)
+
+	await tap(KEY_6)
+	assert_vector(camera.focus).is_equal(Vector3(120, 0, 60))  # one tap only selects
+	await tap(KEY_6)
+
+	assert_vector(camera.focus).is_equal_approx(Vector3(41, 0, 130), Vector3(0.01, 0.01, 0.01))
+
+
+func test_slow_taps_do_not_centre_the_camera() -> void:
+	var a := skirmish.spawn_unit(skirmish.blue, RIFLE_SQUAD, Vector3(38, 0, 128))
+	await select([a])
+	await tap(KEY_7, true)
+	camera.focus = Vector3(120, 0, 60)
+
+	await tap(KEY_7)
+	await await_millis(500)
+	await tap(KEY_7)
+
+	assert_vector(camera.focus).is_equal(Vector3(120, 0, 60))

@@ -1,12 +1,14 @@
 class_name HumanInput
 extends Node
-## The human's hands on the Skirmish: turns mouse input into a selection and Orders (issue #11).
+## The human's hands on the Skirmish: turns mouse and number keys into a selection and Orders (issue #11).
 ## Orders go through the human Side's gate, the same one the AI uses (ADR-0002).
 
 ## How far from a Unit's on-screen body a click may land and still pick it.
 const PICK_RADIUS_PX := 14.0
 ## A left press that moves further than this before release is a box drag, not a click.
 const DRAG_THRESHOLD_PX := 6.0
+## A second tap of the same control-group key within this many ms centres the camera on the group.
+const DOUBLE_TAP_MSEC := 350
 
 @export var camera: RtsCamera
 
@@ -17,6 +19,11 @@ var selection: Array[Unit] = []
 var _press_position: Variant = null
 ## The Units currently drawn as selected, to sync the selection rings with `selection`.
 var _shown: Array[Unit] = []
+## Control groups by number key: KEY_1..KEY_9 -> Array[Unit]. Each holds its own copy of Units.
+var _groups := {}
+## The group key last tapped to recall, and when, to spot a double tap.
+var _last_recall_key := KEY_NONE
+var _last_recall_msec := 0
 var _drag_box := ColorRect.new()
 
 @onready var _skirmish: Skirmish = get_parent()
@@ -57,8 +64,39 @@ func _unhandled_input(event: InputEvent) -> void:
 		_drag_box.size = box.size
 	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT and event.pressed:
 		_order_move(event.position)
+	elif event is InputEventKey and event.pressed and not event.echo and event.keycode >= KEY_1 and event.keycode <= KEY_9:
+		_on_group_key(event.keycode, event.ctrl_pressed, event.shift_pressed)
 	elif event.is_action_pressed("ui_cancel"):
 		selection.clear()
+
+
+## Ctrl+N saves the selection as group N, Shift+N adds the selection to it, and N recalls it.
+## Tapping N twice quickly also centres the camera on the group.
+func _on_group_key(key: Key, ctrl: bool, shift: bool) -> void:
+	var group: Array[Unit] = _groups.get(key, [] as Array[Unit])
+	group = group.filter(is_instance_valid)
+	if ctrl:
+		_groups[key] = selection.duplicate()
+	elif shift:
+		for unit in selection:
+			if unit not in group:
+				group.append(unit)
+		_groups[key] = group
+	elif not group.is_empty():
+		_groups[key] = group
+		selection.assign(group)
+		var now := Time.get_ticks_msec()
+		if key == _last_recall_key and now - _last_recall_msec <= DOUBLE_TAP_MSEC:
+			camera.focus = _centroid(group)
+		_last_recall_key = key
+		_last_recall_msec = now
+
+
+static func _centroid(units: Array[Unit]) -> Vector3:
+	var sum := Vector3.ZERO
+	for unit in units:
+		sum += unit.global_position
+	return sum / units.size()
 
 
 func _order_move(screen_position: Vector2) -> void:
