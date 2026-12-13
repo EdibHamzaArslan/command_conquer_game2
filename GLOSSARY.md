@@ -46,3 +46,18 @@ _Avoid_: Sidebar, construction queue, build bar
 **Build radius**:
 The distance from a Side's existing Structures within which it may place a new Structure. Every Structure extends it.
 _Avoid_: Build range, base area, territory
+
+**Weapon**:
+The single means of attack an armed Entity has. It deals one Damage type at a range. Unarmed Entities have none.
+_Avoid_: Gun, attack (as a noun)
+
+**Damage type**:
+The kind of harm a Weapon deals, which decides how effective it is against each Armour class.
+
+**Armour class**:
+The category of protection every Entity has, which decides how much each Damage type hurts it.
+_Avoid_: Armor, armor type, defence type
+
+**Attack-move**:
+An order to move to a point while engaging any enemy met on the way, then carry on to the point.
+_Avoid_: A-move, aggressive move
