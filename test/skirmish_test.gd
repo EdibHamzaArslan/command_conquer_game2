@@ -40,3 +40,27 @@ func test_side_cannot_order_another_sides_unit() -> void:
 
 	assert_float(_flat_distance(blue_unit.global_position, start)).is_less(0.1)
 	assert_float(_flat_distance(red_unit.global_position, Vector3(40, 0, 140))).is_less(0.1)
+
+
+func test_units_sent_to_one_point_give_up_once_jammed_near_it() -> void:
+	var runner := scene_runner(SKIRMISH)
+	var skirmish: Skirmish = runner.scene()
+	var units: Array[Unit] = []
+	for i in 8:
+		units.append(skirmish.spawn_unit(skirmish.blue, RIFLE_SQUAD, Vector3(40 + (i % 4) * 2, 0, 128 + (i / 4) * 2)))
+	skirmish.blue.order_move(units, Vector3(52, 0, 128))
+
+	await tick_until(func(): return false, 360)  # 6 s: travel ~3 s, then jam
+	var before := units.map(func(u: Unit) -> Vector3: return u.global_position)
+	await tick_until(func(): return false, 30)
+
+	for i in units.size():
+		assert_float(_flat_distance(units[i].global_position, before[i])).is_less(0.05)
+
+
+func test_side_cannot_order_a_move_off_the_map() -> void:
+	var runner := scene_runner(SKIRMISH)
+	var skirmish: Skirmish = runner.scene()
+	var unit := skirmish.spawn_unit(skirmish.blue, RIFLE_SQUAD, Vector3(40, 0, 128))
+
+	assert_bool(skirmish.blue.order_move([unit], Vector3(-10, 0, 128))).is_false()

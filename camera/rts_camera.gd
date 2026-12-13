@@ -13,7 +13,7 @@ const ZOOM_SMOOTHING := 12.0
 const PAN_SPEED_PER_DISTANCE := 1.2
 const EDGE_MARGIN_PX := 8.0
 
-## Player setting, on by default (issue #11). While on, the mouse is confined to the window.
+## User setting, on by default (issue #11). While on, the mouse is confined to the window.
 @export var edge_pan_enabled := true:
 	set(value):
 		edge_pan_enabled = value

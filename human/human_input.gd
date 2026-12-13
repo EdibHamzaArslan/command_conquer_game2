@@ -98,7 +98,7 @@ func _unit_at(screen_position: Vector2) -> Unit:
 	var best_distance := PICK_RADIUS_PX
 	for unit in _own_units():
 		var feet := camera.unproject_position(unit.global_position)
-		var head := camera.unproject_position(unit.global_position + Vector3.UP * Unit.HEIGHT)
+		var head := camera.unproject_position(unit.global_position + Vector3.UP * unit.type.height)
 		var distance := screen_position.distance_to(Geometry2D.get_closest_point_to_segment(screen_position, feet, head))
 		if distance <= best_distance:
 			best = unit
