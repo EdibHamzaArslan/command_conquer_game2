@@ -1,6 +1,7 @@
-[gd_scene load_steps=6 format=3]
+[gd_scene load_steps=7 format=3]
 
 [ext_resource type="Script" path="res://map/map.gd" id="1"]
+[ext_resource type="Shader" path="res://map/ground.gdshader" id="2"]
 
 [sub_resource type="NavigationMesh" id="NavigationMesh_1"]
 geometry_parsed_geometry_type = 1
@@ -13,8 +14,8 @@ size = Vector3(256, 1, 256)
 [sub_resource type="PlaneMesh" id="PlaneMesh_1"]
 size = Vector2(256, 256)
 
-[sub_resource type="StandardMaterial3D" id="Mat_1"]
-albedo_color = Color(0.36, 0.42, 0.3, 1)
+[sub_resource type="ShaderMaterial" id="Mat_1"]
+shader = ExtResource("2")
 
 [node name="Map" type="NavigationRegion3D"]
 navigation_mesh = SubResource("NavigationMesh_1")

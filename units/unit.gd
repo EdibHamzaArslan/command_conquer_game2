@@ -82,6 +82,12 @@ func _on_velocity_computed(safe_velocity: Vector3) -> void:
 	move_and_slide()
 
 
+## Draws or hides the whole Unit. The human Side doesn't see an enemy Unit outside its Vision
+## (issue #15). Visual only; no rule reads it.
+func show_seen(on: bool) -> void:
+	_view.visible = on
+
+
 ## Shows or hides the selection ring. Visual only; no rule reads it.
 func show_selected(on: bool) -> void:
 	$View/SelectionRing.visible = on

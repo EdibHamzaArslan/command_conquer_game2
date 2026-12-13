@@ -9,3 +9,5 @@ extends Resource
 @export var radius := 0.6
 ## Body height in m: collision, the drawn body and click-picking.
 @export var height := 1.8
+## How far the Unit sees, in m. Placeholder until the combat numbers (issue #20).
+@export var vision_range := 24.0
