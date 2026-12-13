@@ -44,9 +44,17 @@ func _apply_body_size() -> void:
 	$View/SelectionRing.position.y = 0.05 - type.height / 2.0
 
 
-## Starts moving toward `target`. Called by the owning Side's gate only.
+## Starts moving toward the navmesh point nearest `target` (issue #11). Called by the owning
+## Side's gate only.
 func move_to(target: Vector3) -> void:
 	_jammed_seconds = 0.0
+	var map := _agent.get_navigation_map()
+	# Until the map has synced a navmesh there is nothing to snap to, and the query answers ZERO.
+	if NavigationServer3D.map_get_closest_point_owner(map, target).is_valid():
+		var on_mesh := NavigationServer3D.map_get_closest_point(map, target)
+		# Keep the ground height: the navmesh floats above the ground, and a target up there
+		# stays further than target_desired_distance from a body standing on the ground.
+		target = Vector3(on_mesh.x, target.y, on_mesh.z)
 	_agent.target_position = target
 
 
