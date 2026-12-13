@@ -102,7 +102,7 @@ static func _centroid(units: Array[Unit]) -> Vector3:
 func _order_move(screen_position: Vector2) -> void:
 	var target: Variant = camera.ground_point(screen_position)
 	if target != null and not selection.is_empty():
-		_skirmish.blue.order_move(selection, Map.clamp_to_bounds(target))
+		_skirmish.human.order_move(selection, Map.clamp_to_bounds(target))
 
 
 ## A click picks one Unit, a drag picks every Unit in the box. Without Shift the pick replaces
@@ -145,4 +145,4 @@ func _unit_at(screen_position: Vector2) -> Unit:
 
 
 func _own_units() -> Array[Unit]:
-	return _skirmish.units.filter(func(unit: Unit) -> bool: return unit.side == _skirmish.blue)
+	return _skirmish.units.filter(func(unit: Unit) -> bool: return unit.side == _skirmish.human)

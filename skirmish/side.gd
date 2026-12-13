@@ -6,6 +6,8 @@ extends RefCounted
 var name: String
 ## Colour of this Side's Entities (placeholder until issue #18).
 var color: Color
+## What this Side sees. Every rule about seeing asks it (ADR-0003).
+var vision := Vision.new()
 
 
 func _init(p_name: String, p_color: Color) -> void:
