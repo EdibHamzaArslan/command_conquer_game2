@@ -58,6 +58,10 @@ The kind of harm a Weapon deals, which decides how effective it is against each 
 The category of protection every Entity has, which decides how much each Damage type hurts it.
 _Avoid_: Armor, armor type, defence type
 
+**Order**:
+An instruction a Side gives its Units, such as move, attack, Attack-move, gather or stop. A Unit carries out one Order at a time. The one armed Structure, the turret, also takes attack Orders; no other Structure takes Orders.
+_Avoid_: Command, action
+
 **Attack-move**:
 An order to move to a point while engaging any enemy met on the way, then carry on to the point.
 _Avoid_: A-move, aggressive move
