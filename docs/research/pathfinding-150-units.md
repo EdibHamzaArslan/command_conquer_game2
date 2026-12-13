@@ -14,7 +14,7 @@ Do not make `AStarGrid2D` or a GDScript flow field the primary Unit pathfinder.
 
 In more detail:
 
-1. **Paths.** Use one or more `NavigationRegion3D`s with a baked `NavigationMesh`, split into **chunks** (`filter_baking_aabb` + `border_size`). Then a new Structure rebakes only the chunk it touches, on a background thread.
+1. **Paths.** Use one or more `NavigationRegion3D`s with a baked `NavigationMesh`, split into **chunks** (`filter_baking_aabb` + `border_size`). Then a new Structure rebakes only the chunk it touches, on a background thread. Chunking cuts the *bake* time only. The map iteration id is per map, so any chunk rebake still makes every agent on that map re-path in the same frame (§2).
 2. **Movement and avoidance.** Each Unit gets a `NavigationAgent3D` with `avoidance_enabled = true` and `use_3d_avoidance = false` (2D RVO on the XZ plane). It moves along the agent's path using `safe_velocity`. Tune `neighbor_distance` down from its default of 50 m.
 3. **Structures in avoidance space.** Each placed Structure also gets a static `NavigationObstacle3D`: `vertices` set, `avoidance_enabled = true`, and optionally `affect_navigation_mesh = true` so the rebake carves it. Avoidance ignores the navmesh, so without this obstacle RVO can push Units into a Structure until the rebake lands.
 4. **Group moves and formations** are our own code (no engine feature):
@@ -23,13 +23,13 @@ In more detail:
    - path queries are spread across frames.
 
    Keep this behind a single "Unit movement" module. Then, if needed, it can later move from `NavigationAgent3D` to raw `NavigationServer3D` agent RIDs plus our own path-query budget without touching callers.
-5. **`AStarGrid2D`** is still the right tool for the **Structure placement grid** (footprint occupancy). Updating it is effectively free (0.001 ms). It is the wrong tool for Unit paths: 17–20x slower than navmesh queries on the test map.
+5. **`AStarGrid2D`** is still the right tool for the **Structure placement grid** (footprint occupancy). Updating it is effectively free (0.001 ms). It is the wrong tool for Unit paths: ~13–20x slower than navmesh queries on the test map.
 6. **A flow field** is a possible later optimisation for "many Units to one point" orders. In GDScript one 256×256 field costs ~20 ms, which is a visible hitch for each distinct destination. It is not worth it at 150 Units.
 
 Measured on the target engine (details in [Benchmark](#benchmark-godot-48-headless)):
 
 - **Steady state:** 150 avoiding `CharacterBody3D` Units cost **~2 ms/frame**.
-- **Structure placement:** placing a Structure triggers a **re-path of all 150 Units in one frame**, a ~10 ms frame on a fast CPU. Navmesh bake cost depends on the bake area: ~180 ms for the full 256 m map on a background thread, ~10 ms for a 64 m chunk.
+- **Structure placement:** placing a Structure triggers a **re-path of all 150 Units in one frame**. That frame took 8.5–11.5 ms on a fast CPU, and **~20 ms with 300 Units**. This burst is the main scaling risk, and the reason the raw-RID route with staggered queries is the planned upgrade. Navmesh bake cost depends on the bake area: ~180 ms for the full 256 m map on a background thread, ~10 ms for a 64 m chunk.
 
 ## Options compared
 
@@ -71,10 +71,11 @@ Measured on the target engine (details in [Benchmark](#benchmark-godot-48-headle
   - Chunking is the documented way to keep runtime rebakes local. Chunks use `filter_baking_aabb` + `border_size` so their edges line up ([Using NavigationMeshes → "Baking navigation mesh chunks for large worlds"](https://github.com/godotengine/godot-docs/blob/4.8/tutorials/navigation/navigation_using_navigationmeshes.rst); demo: [`3d/navigation_mesh_chunks`](https://github.com/godotengine/godot-demo-projects/tree/master/3d/navigation_mesh_chunks)).
 - **A rebake changes the map, and every agent re-paths in the same frame.** This is the main hitch risk for Structure placement.
   - `NavigationAgent3D` re-queries when `agent_is_map_changed()` is true ([`navigation_agent_3d.cpp` L819–L852](https://github.com/godotengine/godot/blob/4.8-stable/scene/3d/navigation/navigation_agent_3d.cpp#L819-L852)), and that flag flips for every agent when the map's iteration id changes ([`nav_agent_3d.cpp` L115](https://github.com/godotengine/godot/blob/4.8-stable/modules/navigation_3d/nav_agent_3d.cpp#L115-L123)).
-  - Measured: **150 re-paths in one frame, a ~8.5–11.5 ms frame** (300 Units: ~20 ms).
+  - Measured: **150 re-paths in one frame**, in a frame of 8.5–11.5 ms (300 Units: ~20.6 ms). That frame is roughly ~5 ms of path queries (measured separately: 150× `map_get_path`) plus map sync and the normal ~2 ms frame.
+  - **Chunking does not prevent this burst.** The iteration id belongs to the whole map, so rebaking any chunk triggers it.
   - The docs advise splitting agents into update groups so they do not all query in the same frame. `NavigationAgent3D` gives no control over the map-changed re-path, so staggering it requires the raw-RID option in the Answer.
 - **`NavigationObstacle3D` with `affect_navigation_mesh` still needs a rebake.** It only discards source geometry during baking. On its own it does nothing to an existing navmesh ([`NavigationObstacle3D.xml`](https://github.com/godotengine/godot/blob/4.8-stable/doc/classes/NavigationObstacle3D.xml), [Using NavigationObstacles](https://github.com/godotengine/godot-docs/blob/4.8/tutorials/navigation/navigation_using_navigationobstacles.rst)).
-- **Static avoidance obstacles are cheap to add rarely but bad to move.** They "can not change their position. They can only be warped to a new position and rebuilt from scratch". The avoidance world rebuilds *all* static obstacles when any one changes ([PR #69988 "Known Issues / Performance"](https://github.com/godotengine/godot/pull/69988)).
+- **Static avoidance obstacles are cheap to add rarely but bad to move.** They "can not change their position. They can only be warped to a new position and rebuilt from scratch". In 4.8 the avoidance world still rebuilds the *whole* static-obstacle tree whenever any obstacle is dirty. `_update_rvo_simulation` calls `_update_rvo_obstacles_tree_2d` on `obstacles_dirty` ([`nav_map_3d.cpp` L485–L563, L586–L589](https://github.com/godotengine/godot/blob/4.8-stable/modules/navigation_3d/nav_map_3d.cpp#L485-L589)). This was first flagged as a known issue in [PR #69988](https://github.com/godotengine/godot/pull/69988).
   - That is fine for Structures, which are placed rarely and never move.
   - They work only for agents using 2D avoidance.
   - If one is warped on top of Units, those Units can get stuck. Place the obstacle only once the footprint is clear, or push Units out first.
@@ -91,7 +92,7 @@ Measured on the target engine (details in [Benchmark](#benchmark-godot-48-headle
 - **Avoidance runs in C++ and in parallel.**
   - It uses the RVO2 library with KD-trees, and per-agent steps run as a `WorkerThreadPool` group task. Settings: `navigation/avoidance/thread_model/avoidance_use_multiple_threads`, default `true`.
   - Sources: [`nav_map_3d.cpp` L586–L640](https://github.com/godotengine/godot/blob/4.8-stable/modules/navigation_3d/nav_map_3d.cpp#L586-L640), [`ProjectSettings.xml`](https://github.com/godotengine/godot/blob/4.8-stable/doc/classes/ProjectSettings.xml).
-  - Measured: ~150 avoiding agents add **~0.3–0.7 ms/frame** over the same Units without avoidance.
+  - Measured: at 150 agents the extra cost of avoidance was **within run-to-run noise (≤ ~0.6 ms/frame)**. Per run, A minus B was +0.56, +0.39 and −0.16 ms.
 - **Avoidance knows nothing about the navmesh or physics.** "Using the modified velocity directly may move an agent outside of the traversable area" ([`NavigationServer3D.xml`](https://github.com/godotengine/godot/blob/4.8-stable/doc/classes/NavigationServer3D.xml)). "Avoidance does not affect the pathfinding" ([Using NavigationAgents](https://github.com/godotengine/godot-docs/blob/4.8/tutorials/navigation/navigation_using_navigationagents.rst)).
   - This is why Structures also need static avoidance obstacles (§2), and why Units should still move with `move_and_slide` or be clamped to the navmesh.
 - **Tuning knobs**, all on `NavigationAgent3D` (same doc page):
@@ -101,7 +102,7 @@ Measured on the target engine (details in [Benchmark](#benchmark-godot-48-headle
   - `avoidance_priority` lets important Units, such as harvesters, ignore lower-priority ones.
 - **Documented failure modes:**
   - RVO assumes natural passing sides. Agents meeting head-on with exactly opposite velocities can fail (Using NavigationAgents).
-  - Agents can get stuck in an endless loop "when the target position is occupied by another avoidance agent or obstacle that the pathfinding is not aware of" ([PR #69988](https://github.com/godotengine/godot/pull/69988)).
+  - Agents can get stuck in an endless loop "when the target position is occupied by another avoidance agent or obstacle that the pathfinding is not aware of" ([PR #69988](https://github.com/godotengine/godot/pull/69988), reported for 4.1 and not re-verified on 4.8).
   - This is why Units in a group need distinct target slots (§4).
 - **`NavigationAgent3D` requires a `target_position` even when used only for avoidance.** Without one, `safe_velocity` is always zero (Using NavigationAgents).
 
@@ -124,12 +125,13 @@ Godot has no group, formation or flocking navigation. The closest proposal is [g
 - **Do the heavy work in C++ and keep GDScript thin.** The docs describe GDScript as designed for ease of use rather than raw speed, and recommend moving hot loops to C++ or C# ([CPU optimization → Languages](https://github.com/godotengine/godot-docs/blob/4.8/tutorials/performance/cpu_optimization.rst)). Engine-side (C++) work: path search, navmesh baking, RVO. GDScript side: per-Unit `_physics_process` plus one callback.
   - The measured GDScript flow field (≈20 ms for one 256×256 field) shows what happens when grid algorithms are written in GDScript.
 - **Physics, not navigation, is the largest steady cost.**
-  - `CharacterBody3D.move_and_slide` for 150 Units: ~1.3–1.7 ms/frame.
-  - Moving `Node3D` Units directly with the same avoidance: ~0.6 ms/frame.
+  - 150 avoiding `CharacterBody3D` Units using `move_and_slide` (run A): 1.6–2.2 ms/frame.
+  - The same Units as `Node3D`s moved directly (run C): ~0.6 ms/frame.
+  - So the physics share is roughly 1.0–1.5 ms/frame.
   - Real maps with complex collision make this worse: [#93184](https://github.com/godotengine/godot/issues/93184) reports "terrible performance" with 60+ `CharacterBody3D`s in a complex level.
   - Options:
     - Keep Unit collision shapes simple.
-    - Exclude Unit-vs-Unit physics collision and let RVO separate Units.
+    - Optionally exclude Unit-vs-Unit physics collision and let RVO separate Units. This is a behaviour choice: run A2 measured no speedup from it.
     - Consider Jolt, which the ProjectSettings doc says "is generally faster" than the default GodotPhysics3D.
     - For ground Units on a heightmap, move them kinematically with a height lookup instead of `move_and_slide`.
 - **Do not re-query every frame.**
@@ -173,7 +175,7 @@ Godot has no group, formation or flocking navigation. The closest proposal is [g
 
 **Caveats.**
 
-- A fast desktop CPU with no rendering. Expect roughly 2–3x on mid-range hardware, which would push the re-path frame to ~20–30 ms (a dropped frame at 60 fps).
+- A fast desktop CPU with no rendering. *My estimate, not measured:* mid-range hardware is likely 2–3x slower, which would push the re-path frame to ~20–30 ms (a dropped frame at 60 fps). Re-measure on target hardware.
 - Flat map with box colliders. Terrain and complex colliders raise both physics and bake cost.
 
 <details>
