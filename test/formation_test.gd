@@ -81,3 +81,7 @@ func test_slots_stay_on_the_map() -> void:
 
 	for slot in slots:
 		assert_bool(Map.contains(slot)).override_failure_message("%s is off the map" % slot).is_true()
+	# The whole grid shifts onto the map rather than piling its edge Units onto one spot.
+	for i in slots.size():
+		for j in range(i + 1, slots.size()):
+			assert_float(slots[i].distance_to(slots[j])).is_greater(1.7)

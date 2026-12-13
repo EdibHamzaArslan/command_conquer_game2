@@ -33,5 +33,21 @@ static func slots(starts: Array[Vector3], body_radius: float, target: Vector3) -
 		row_units.sort_custom(func(a: int, b: int) -> bool: return starts[a].dot(right) < starts[b].dot(right))
 		for i in row_units.size():
 			var across := (i - (row_units.size() - 1) / 2.0) * spacing
-			result[row_units[i]] = Map.clamp_to_bounds(target + right * across - facing * row * spacing)
-	return result
+			result[row_units[i]] = target + right * across - facing * row * spacing
+	return _shifted_onto_map(result)
+
+
+## Moves the whole grid by however far it hangs off the map, so edge slots keep their spacing
+## instead of being clamped onto one another.
+static func _shifted_onto_map(grid: Array[Vector3]) -> Array[Vector3]:
+	if grid.is_empty():
+		return grid
+	var low := grid[0]
+	var high := grid[0]
+	for slot in grid:
+		low = low.min(slot)
+		high = high.max(slot)
+	var shift := (Map.clamp_to_bounds(low) - low) + (Map.clamp_to_bounds(high) - high)
+	for i in grid.size():
+		grid[i] += shift
+	return grid
