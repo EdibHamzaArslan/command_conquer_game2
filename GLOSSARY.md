@@ -27,6 +27,10 @@ _Avoid_: Object, actor, thing
 An Entity that moves and takes orders, such as a tank, infantry, or harvester.
 _Avoid_: Troop, soldier (as a general term)
 
+**Squad**:
+An infantry Unit drawn as several soldiers that acts, takes damage and dies as one Unit.
+_Avoid_: Soldier, trooper (as a Unit)
+
 **Structure**:
 An Entity fixed in place on the map, such as an HQ, factory, or turret.
 _Avoid_: Building (as a noun), base piece
@@ -42,6 +46,10 @@ _Avoid_: Deposit, field, node, mine
 **Build menu**:
 The Command Post's list from which a Side builds Structures, one at a time. A finished Structure waits there, Ready, until the Side places it.
 _Avoid_: Sidebar, construction queue, build bar
+
+**Prerequisite**:
+A Structure a Side must currently own before it can build a given Unit or Structure. Losing the last one locks that item again.
+_Avoid_: Requirement, tech requirement, unlock
 
 **Build radius**:
 The distance from a Side's existing Structures within which it may place a new Structure. Every Structure extends it.
