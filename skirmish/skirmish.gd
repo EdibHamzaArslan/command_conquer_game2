@@ -7,6 +7,7 @@ const UNIT_SCENE := preload("res://units/unit.tscn")
 const VISION_TICKS := 12
 ## Physics ticks between two target scans of one Unit: 10 Hz, staggered across Units (ADR-0002).
 const SCAN_TICKS := 6
+const TRACER_MATERIAL := preload("res://skirmish/tracer.tres")
 
 var blue := Side.new("Blue", Color(0.2, 0.45, 0.95))
 var red := Side.new("Red", Color(0.9, 0.2, 0.2))
@@ -60,7 +61,25 @@ func _physics_process(delta: float) -> void:
 
 ## Fires `shooter`'s Weapon at `target`. The shot lands after the Weapon's shot delay.
 func fire(shooter: Unit, target: Node3D) -> void:
-	_shots.append(Shot.new(shooter, target))
+	var shot := Shot.new(shooter, target)
+	if human.vision.sees(shooter.global_position):
+		shot.tracer = _draw_tracer(shooter.global_position, target.global_position)
+	_shots.append(shot)
+
+
+## A line from `from` to `to` for as long as the shot flies. Cosmetic only (issue #5).
+func _draw_tracer(from: Vector3, to: Vector3) -> MeshInstance3D:
+	var mesh := ImmediateMesh.new()
+	mesh.surface_begin(Mesh.PRIMITIVE_LINES)
+	mesh.surface_add_vertex(from + Vector3.UP)
+	mesh.surface_add_vertex(to + Vector3.UP)
+	mesh.surface_end()
+	var tracer := MeshInstance3D.new()
+	tracer.name = "Tracer"
+	tracer.mesh = mesh
+	tracer.material_override = TRACER_MATERIAL
+	add_child(tracer, true)
+	return tracer
 
 
 func _land_shots(delta: float) -> void:
@@ -69,7 +88,10 @@ func _land_shots(delta: float) -> void:
 		shot.time_left -= delta
 		if shot.time_left > 0.0:
 			flying.append(shot)
-		elif is_instance_valid(shot.target) and shot.target.is_alive():
+			continue
+		if shot.tracer:
+			shot.tracer.queue_free()
+		if is_instance_valid(shot.target) and shot.target.is_alive():
 			_hit(shot)
 	_shots = flying
 
@@ -130,6 +152,8 @@ class Shot:
 	var side: Side
 	var shooter_id: int
 	var time_left: float
+	## The line drawn for the shot, if the human Side saw it fired.
+	var tracer: MeshInstance3D
 
 	func _init(shooter: Unit, p_target: Node3D) -> void:
 		target = p_target

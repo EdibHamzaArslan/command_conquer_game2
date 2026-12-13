@@ -81,6 +81,7 @@ static func splash_victims(centre: Vector3, radius: float, enemies: Array) -> Ar
 		return is_instance_valid(enemy) and enemy.is_alive() and range_to(centre, enemy) <= radius)
 
 
-## Whether `weapon` may fire at a target `distance` m away with `cooldown_left` s still to wait.
-static func can_fire(weapon: WeaponType, distance: float, cooldown_left: float) -> bool:
-	return distance <= weapon.attack_range and cooldown_left <= 0.0
+## Whether `weapon` may fire at a target `distance` m away with `cooldown_left` s still to wait,
+## while its carrier is `moving` or not.
+static func can_fire(weapon: WeaponType, distance: float, cooldown_left: float, moving: bool) -> bool:
+	return distance <= weapon.attack_range and cooldown_left <= 0.0 and (weapon.fires_while_moving or not moving)

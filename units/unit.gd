@@ -39,6 +39,8 @@ var _cooldown_left := 0.0
 var _post: Vector3
 ## Where a MOVE or ATTACK_MOVE Order ends.
 var _destination: Vector3
+## The point last passed to _go, before navmesh snapping.
+var _heading: Vector3
 ## An idle Unit walking back to its post picks no new target until it arrives.
 var _returning := false
 var _jammed_seconds := 0.0
@@ -109,6 +111,7 @@ func _set_order(p_order: Order, destination: Vector3) -> void:
 
 ## Starts moving toward the navmesh point nearest `point`.
 func _go(point: Vector3) -> void:
+	_heading = point
 	_jammed_seconds = 0.0
 	var map := _agent.get_navigation_map()
 	# Until the map has synced a navmesh there is nothing to snap to, and the query answers ZERO.
@@ -147,11 +150,16 @@ func _fight() -> void:
 	if _engaged:
 		var distance := Combat.range_to(global_position, target)
 		if distance <= type.weapon.attack_range:
-			_stop()
-			if Combat.can_fire(type.weapon, distance, _cooldown_left):
+			# An Attack-move whose Weapon fires on the move carries on toward its point.
+			var moving := order == Order.ATTACK_MOVE and type.weapon.fires_while_moving
+			if not moving:
+				_stop()
+			elif _heading != _destination:
+				_go(_destination)
+			if Combat.can_fire(type.weapon, distance, _cooldown_left, moving):
 				_cooldown_left = type.weapon.cooldown
 				fired.emit(target)
-		elif _agent.is_navigation_finished() or _flat_distance(_agent.target_position, target.global_position) > REPATH_DISTANCE:
+		elif _agent.is_navigation_finished() or _flat_distance(_heading, target.global_position) > REPATH_DISTANCE:
 			_go(target.global_position)
 	elif _agent.is_navigation_finished():
 		_returning = false

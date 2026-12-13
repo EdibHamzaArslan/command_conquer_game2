@@ -59,4 +59,4 @@ func _formation(units: Array, target: Vector3) -> Array[Vector3]:
 
 
 func _owns_all(units: Array) -> bool:
-	return units.all(func(unit: Variant) -> bool: return is_instance_valid(unit) and unit is Unit and unit.side == self)
+	return units.all(func(unit: Variant) -> bool: return is_instance_valid(unit) and unit is Unit and unit.side == self and unit.is_alive())

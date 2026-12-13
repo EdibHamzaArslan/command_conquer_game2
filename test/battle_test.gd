@@ -210,6 +210,24 @@ func test_an_attack_move_engages_on_the_way_then_carries_on() -> void:
 	assert_bool(await _tick_until(func(): return _flat_distance(blue.global_position, point) < 1.0, 900)).is_true()
 
 
+func test_an_attack_move_stops_to_fire_unless_its_weapon_fires_on_the_move() -> void:
+	var stopper := skirmish.spawn_unit(skirmish.blue, _type(1.0), Vector3(40, 0, 110))
+	var runner_type := _type(1.0)
+	runner_type.weapon.fires_while_moving = true
+	var mover := skirmish.spawn_unit(skirmish.blue, runner_type, Vector3(40, 0, 146))
+	# Tough unarmed targets just off each path, in range from the start.
+	skirmish.spawn_unit(skirmish.red, _type(0.0, 18.0, 24.0, 1.0, 1000.0), Vector3(50, 0, 104))
+	skirmish.spawn_unit(skirmish.red, _type(0.0, 18.0, 24.0, 1.0, 1000.0), Vector3(50, 0, 152))
+	await _ticks(UPDATE_TICKS + 1)
+	assert_bool(skirmish.blue.order_attack_move([stopper], Vector3(80, 0, 110))).is_true()
+	assert_bool(skirmish.blue.order_attack_move([mover], Vector3(80, 0, 146))).is_true()
+	await _ticks(90)
+	assert_object(stopper.target).is_not_null()
+	assert_object(mover.target).is_not_null()
+	assert_float(stopper.global_position.x).is_less(42.0)
+	assert_float(mover.global_position.x).is_greater(46.0)
+
+
 func test_unarmed_units_ignore_enemies() -> void:
 	var truck := skirmish.spawn_unit(skirmish.blue, _type(0.0), Vector3(40, 0, 128))
 	var red := skirmish.spawn_unit(skirmish.red, _type(1.0, 10.0, 24.0, 1.0, 1000.0), Vector3(48, 0, 128))
@@ -218,3 +236,21 @@ func test_unarmed_units_ignore_enemies() -> void:
 	assert_float(red.hp).is_equal(1000.0)
 	assert_object(truck.target).is_null()
 	assert_float(_flat_distance(truck.global_position, Vector3(40, 0, 128))).is_less(0.5)
+
+
+func test_the_gate_refuses_orders_for_a_dead_unit() -> void:
+	var blue := skirmish.spawn_unit(skirmish.blue, RIFLE_SQUAD, Vector3(40, 0, 128))
+	blue.take_hit(1000.0, null)
+	assert_bool(skirmish.blue.order_move([blue], Vector3(50, 0, 128))).is_false()
+	assert_bool(skirmish.blue.order_attack_move([blue], Vector3(50, 0, 128))).is_false()
+
+
+func test_a_tracer_shows_a_shot_the_human_side_sees_fired() -> void:
+	var blue := skirmish.spawn_unit(skirmish.blue, RIFLE_SQUAD, Vector3(40, 0, 128))
+	var red := skirmish.spawn_unit(skirmish.red, RIFLE_SQUAD, Vector3(200, 0, 200))
+	await _ticks(UPDATE_TICKS + 1)
+	skirmish.fire(blue, red)
+	skirmish.fire(red, blue)
+	assert_int(skirmish.find_children("Tracer*", "", false, false).size()).is_equal(1)
+	await _ticks(int(RIFLE_SQUAD.weapon.shot_delay * 60) + 2)
+	assert_int(skirmish.find_children("Tracer*", "", false, false).size()).is_equal(0)

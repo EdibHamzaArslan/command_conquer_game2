@@ -128,12 +128,15 @@ func test_splash_hits_every_listed_enemy_within_its_radius_at_full_damage() -> v
 	assert_array(hit).contains_exactly_in_any_order([centre, close, edge])
 
 
-func test_a_weapon_fires_only_in_range_and_when_ready() -> void:
+func test_a_weapon_fires_only_in_range_when_ready_and_still_unless_it_fires_on_the_move() -> void:
 	var weapon := WeaponType.new()
 	weapon.attack_range = 18.0
-	assert_bool(Combat.can_fire(weapon, 18.0, 0.0)).is_true()
-	assert_bool(Combat.can_fire(weapon, 18.5, 0.0)).is_false()
-	assert_bool(Combat.can_fire(weapon, 10.0, 0.3)).is_false()
+	assert_bool(Combat.can_fire(weapon, 18.0, 0.0, false)).is_true()
+	assert_bool(Combat.can_fire(weapon, 18.5, 0.0, false)).is_false()
+	assert_bool(Combat.can_fire(weapon, 10.0, 0.3, false)).is_false()
+	assert_bool(Combat.can_fire(weapon, 10.0, 0.0, true)).is_false()
+	weapon.fires_while_moving = true
+	assert_bool(Combat.can_fire(weapon, 10.0, 0.0, true)).is_true()
 
 
 func test_every_weapon_reaches_no_further_than_its_unit_sees() -> void:

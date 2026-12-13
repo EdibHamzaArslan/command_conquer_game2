@@ -11,6 +11,7 @@ attack_range = 18.0
 cooldown = 1.0
 shot_delay = 0.2
 splash_radius = 0.0
+fires_while_moving = false
 
 [resource]
 script = ExtResource("1")
