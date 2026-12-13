@@ -2,6 +2,8 @@ class_name Unit
 extends CharacterBody3D
 ## A mobile Entity. Moves on the navmesh with a NavigationAgent3D and RVO avoidance (issue #6).
 
+const HEIGHT := 1.8
+
 var side: Side
 var type: UnitType
 
