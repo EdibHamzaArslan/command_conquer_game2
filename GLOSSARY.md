@@ -30,3 +30,11 @@ _Avoid_: Troop, soldier (as a general term)
 **Structure**:
 An Entity fixed in place on the map, such as an HQ, factory, or turret.
 _Avoid_: Building (as a noun), base piece
+
+**Supply**:
+The single resource a Side spends to build Units and Structures.
+_Avoid_: Credits, money, funds, resources
+
+**Supply cache**:
+A fixed spot on the map holding Supply that gatherer Units load from. It belongs to no Side, so it is not an Entity.
+_Avoid_: Deposit, field, node, mine
