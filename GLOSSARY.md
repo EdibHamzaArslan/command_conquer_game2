@@ -94,6 +94,10 @@ _Avoid_: Command, action
 An order to move to a point while engaging any enemy met on the way, then carry on to the point.
 _Avoid_: A-move, aggressive move
 
+**Wave**:
+A group of an AI Side's Units sent together to attack.
+_Avoid_: Push, rush, assault
+
 **Control group**:
 A numbered set of a Side's Units (1–9) that the player saves and recalls with one key.
 _Avoid_: Hotkey group, squad (a Squad is one Unit)
