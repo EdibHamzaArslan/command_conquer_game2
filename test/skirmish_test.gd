@@ -48,8 +48,6 @@ func test_units_sent_to_one_point_give_up_once_jammed_near_it() -> void:
 	var units: Array[Unit] = []
 	for i in 8:
 		units.append(skirmish.spawn_unit(skirmish.blue, RIFLE_SQUAD, Vector3(40 + (i % 4) * 2, 0, 128 + (i / 4) * 2)))
-	var map := units[0].get_world_3d().navigation_map
-	await tick_until(func(): return NavigationServer3D.map_get_closest_point_owner(map, Vector3(52, 0, 128)).is_valid(), 60)
 	for unit in units:
 		unit.move_to(Vector3(52, 0, 128))  # bypasses the gate, so no Formation spreads them out
 
