@@ -73,3 +73,11 @@ _Avoid_: Command, action
 **Attack-move**:
 An order to move to a point while engaging any enemy met on the way, then carry on to the point.
 _Avoid_: A-move, aggressive move
+
+**Control group**:
+A numbered set of a Side's Units (1–9) that the player saves and recalls with one key.
+_Avoid_: Hotkey group, squad (a Squad is one Unit)
+
+**Formation**:
+The arrangement a group of Units takes at the end of a shared move Order: a grid facing the direction of travel.
+_Avoid_: Group shape, spread
