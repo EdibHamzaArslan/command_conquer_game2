@@ -38,3 +38,11 @@ _Avoid_: Credits, money, funds, resources
 **Supply cache**:
 A fixed spot on the map holding Supply that gatherer Units load from. It belongs to no Side, so it is not an Entity.
 _Avoid_: Deposit, field, node, mine
+
+**Build menu**:
+The Command Post's list from which a Side builds Structures, one at a time. A finished Structure waits there, Ready, until the Side places it.
+_Avoid_: Sidebar, construction queue, build bar
+
+**Build radius**:
+The distance from a Side's existing Structures within which it may place a new Structure. Every Structure extends it.
+_Avoid_: Build range, base area, territory
