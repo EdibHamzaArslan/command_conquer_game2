@@ -62,13 +62,14 @@ static func _tier(entity: Object) -> Tier:
 
 
 ## Whether an Entity keeps `target`: only while it lives and its Side's `vision` sees it.
-static func keeps_target(target: Object, vision: Vision) -> bool:
+## Untyped on purpose: a target freed since it was picked can't pass a typed argument.
+static func keeps_target(target: Variant, vision: Vision) -> bool:
 	return is_instance_valid(target) and target.is_alive() and vision.sees(target.global_position)
 
 
 ## Whether an Entity shooting `target` (or nothing) turns on `attacker`, an armed enemy that just
 ## hit it. It does when it has no target or an unarmed one, and its Side sees the attacker.
-static func returns_fire(target: Object, attacker: Object, vision: Vision) -> bool:
+static func returns_fire(target: Variant, attacker: Variant, vision: Vision) -> bool:
 	if not keeps_target(attacker, vision):
 		return false
 	return not is_instance_valid(target) or not target.is_armed()
@@ -76,10 +77,10 @@ static func returns_fire(target: Object, attacker: Object, vision: Vision) -> bo
 
 ## The Entities among `enemies` within `radius` of a splash at `centre`. Each takes full damage.
 static func splash_victims(centre: Vector3, radius: float, enemies: Array) -> Array:
-	return enemies.filter(func(enemy: Object) -> bool:
+	return enemies.filter(func(enemy: Variant) -> bool:
 		return is_instance_valid(enemy) and enemy.is_alive() and range_to(centre, enemy) <= radius)
 
 
 ## Whether `weapon` may fire at a target `distance` m away with `cooldown_left` s still to wait.
-static func can_fire(weapon: WeaponType, distance: float, cooldown_left: float, moving: bool) -> bool:
-	return distance <= weapon.attack_range and cooldown_left <= 0.0 and (weapon.fires_while_moving or not moving)
+static func can_fire(weapon: WeaponType, distance: float, cooldown_left: float) -> bool:
+	return distance <= weapon.attack_range and cooldown_left <= 0.0

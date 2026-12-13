@@ -15,5 +15,3 @@ extends Resource
 @export var shot_delay := 0.2
 ## Radius in m of full damage to every enemy around the target. 0 means no splash.
 @export var splash_radius := 0.0
-## Whether the carrier may fire while it is moving.
-@export var fires_while_moving := false
