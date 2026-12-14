@@ -27,5 +27,7 @@ extends Resource
 @export var produces: Array[UnitType] = []
 ## A Unit it brings out free when placed, or null: the Supply Depot's truck (issue #10).
 @export var free_unit: UnitType
+## Its one Weapon, or null for an unarmed Structure. Only the Defence Turret has one (issue #5).
+@export var weapon: WeaponType
 ## Always Structure; here so the combat rules read every Entity's Armour class the same way.
 @export var armour_class := Combat.ArmourClass.STRUCTURE

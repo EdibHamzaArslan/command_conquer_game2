@@ -5,6 +5,8 @@ extends Node
 ## Structure, or for trucks a gather from the cache clicked; Ctrl+right-click on the ground orders
 ## an Attack-move. (A is taken: WASD pans the camera.) In placement mode a ghost footprint follows
 ## the cursor; left-click places the Ready Structure, right-click or Esc leaves the mode.
+## Left-clicking one of the human's own Structures (where no own Unit is) selects it instead, for
+## the panel to show its production queue; a selected Defence Turret takes right-click attacks.
 ## Orders go through the human Side's gate, the same one the AI uses (ADR-0002).
 
 ## How far from a Unit's on-screen body a click may land and still pick it.
@@ -18,6 +20,10 @@ const DOUBLE_TAP_MSEC := 350
 
 ## The human Side's currently selected Units.
 var selection: Array[Unit] = []
+## The on-screen Build menu and production queue control.
+var panel: BuildMenuPanel
+## The human Side's selected Structure, or null. Selecting Units clears it, and the other way round.
+var selected_structure: Structure = null
 
 ## Where the left button went down, while it is held.
 var _press_position: Variant = null
@@ -43,7 +49,7 @@ func _ready() -> void:
 	_drag_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_drag_box.visible = false
 	layer.add_child(_drag_box)
-	var panel := BuildMenuPanel.new()
+	panel = BuildMenuPanel.new()
 	panel.input = self
 	panel.skirmish = _skirmish
 	layer.add_child(panel)
@@ -58,6 +64,8 @@ func _ready() -> void:
 func _process(_delta: float) -> void:
 	_update_ghost()
 	selection.assign(_live(selection))
+	if not selection.is_empty() or not (is_instance_valid(selected_structure) and selected_structure.is_alive()):
+		selected_structure = null
 	if _shown == selection:
 		return
 	for unit in _shown:
@@ -129,6 +137,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		_on_group_key(event.keycode, event.ctrl_pressed, event.shift_pressed)
 	elif event.is_action_pressed("ui_cancel"):
 		selection.clear()
+		selected_structure = null
 
 
 ## Placement mode's own input: left-click places, right-click or Esc leaves. True if consumed.
@@ -178,12 +187,15 @@ static func _centroid(units: Array[Unit]) -> Vector3:
 ## a move (or with `attack_move`, an Attack-move) to the ground there.
 func _order(screen_position: Vector2, attack_move: bool) -> void:
 	selection.assign(_live(selection))  # one dead Unit would make the gate refuse the whole Order
-	if selection.is_empty():
-		return
 	var enemy: Node3D = _unit_at(screen_position, _seen_enemies())
 	var target: Variant = camera.ground_point(screen_position)
 	if enemy == null and target != null:
 		enemy = _structure_at(target)
+	if selection.is_empty():
+		# Only the turret takes Orders among Structures (issue #5).
+		if enemy and is_instance_valid(selected_structure) and selected_structure.is_armed():
+			_skirmish.human.order_structure_attack(selected_structure, enemy)
+		return
 	if enemy:
 		_skirmish.human.order_attack(selection, enemy)
 		return
@@ -211,6 +223,10 @@ func _select(from: Vector2, to: Vector2, shift: bool) -> void:
 		var unit := _unit_at(to, _own_units())
 		if not shift:
 			selection.assign([unit] if unit else [])
+			selected_structure = null
+			var point: Variant = camera.ground_point(to)
+			if unit == null and point != null:
+				selected_structure = _own_structure_at(point)
 		elif unit in selection:
 			selection.erase(unit)
 		elif unit:
@@ -245,6 +261,15 @@ func _unit_at(screen_position: Vector2, units: Array[Unit]) -> Unit:
 
 func _own_units() -> Array[Unit]:
 	return _skirmish.units.filter(func(unit: Unit) -> bool: return unit.side == _skirmish.human)
+
+
+## The human Side's own Structure whose footprint holds the ground `point`, or null.
+func _own_structure_at(point: Vector3) -> Structure:
+	for structure in _skirmish.structures:
+		if structure.side == _skirmish.human and structure.is_alive() \
+				and structure.rect().has_point(Vector2(point.x, point.z)):
+			return structure
+	return null
 
 
 ## The seen enemy Structure whose footprint holds the ground `point`, or null (ADR-0003).

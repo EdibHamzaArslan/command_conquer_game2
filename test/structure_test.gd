@@ -136,7 +136,7 @@ func test_an_enemy_structure_is_drawn_only_while_the_human_side_sees_it() -> voi
 
 func test_a_structure_cuts_a_hole_in_the_navmesh_until_it_is_destroyed() -> void:
 	var nav := skirmish.map.get_navigation_map()
-	var centre := Vector3(100, 0, 100)
+	var centre := Vector3(60, 0, 200)
 	var structure := skirmish.spawn_structure(skirmish.blue, _structure_type(10.0), centre)
 	await _baked()
 

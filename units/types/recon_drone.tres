@@ -1,0 +1,27 @@
+[gd_resource type="Resource" script_class="UnitType" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://units/unit_type.gd" id="1"]
+[ext_resource type="Script" path="res://combat/weapon_type.gd" id="2"]
+
+[sub_resource type="Resource" id="Weapon_1"]
+script = ExtResource("2")
+damage = 5.0
+damage_type = 0
+attack_range = 16.0
+cooldown = 0.5
+shot_delay = 0.1
+splash_radius = 0.0
+fires_while_moving = true
+
+[resource]
+script = ExtResource("1")
+display_name = "Recon Drone"
+speed = 10.0
+radius = 0.6
+height = 1.0
+vision_range = 40.0
+max_hp = 60.0
+armour_class = 0
+weapon = SubResource("Weapon_1")
+cost = 150
+build_time = 8.0

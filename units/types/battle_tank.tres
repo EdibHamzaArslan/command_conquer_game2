@@ -1,0 +1,27 @@
+[gd_resource type="Resource" script_class="UnitType" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://units/unit_type.gd" id="1"]
+[ext_resource type="Script" path="res://combat/weapon_type.gd" id="2"]
+
+[sub_resource type="Resource" id="Weapon_1"]
+script = ExtResource("2")
+damage = 40.0
+damage_type = 2
+attack_range = 22.0
+cooldown = 2.0
+shot_delay = 0.3
+splash_radius = 0.0
+fires_while_moving = true
+
+[resource]
+script = ExtResource("1")
+display_name = "Battle Tank"
+speed = 4.0
+radius = 1.2
+height = 1.8
+vision_range = 26.0
+max_hp = 400.0
+armour_class = 1
+weapon = SubResource("Weapon_1")
+cost = 600
+build_time = 18.0

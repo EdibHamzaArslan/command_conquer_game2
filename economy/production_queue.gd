@@ -42,6 +42,24 @@ func cancel_last(side: Side) -> bool:
 	return true
 
 
+## Cancels every queued Unit whose type `matches`, each with a full refund to `side`, as when a
+## Prerequisite is lost (issue #10). Production restarts only if the front Unit was cancelled.
+## Returns how many were cancelled.
+func cancel_where(matches: Callable, side: Side) -> int:
+	var front_cancelled: bool = not _entries.is_empty() and matches.call(_entries[0].type)
+	var kept: Array[Dictionary] = []
+	for entry in _entries:
+		if matches.call(entry.type):
+			side.supply += entry.paid
+		else:
+			kept.append(entry)
+	var cancelled := _entries.size() - kept.size()
+	if front_cancelled:
+		progress = 0.0
+	_entries = kept
+	return cancelled
+
+
 ## Cancels every queued Unit with a full refund, as when the producer is destroyed.
 func refund_all(side: Side) -> void:
 	while cancel_last(side):
@@ -50,6 +68,19 @@ func refund_all(side: Side) -> void:
 
 func size() -> int:
 	return _entries.size()
+
+
+## The queued types in order, the one in production first.
+func types() -> Array[UnitType]:
+	var queued: Array[UnitType] = []
+	for entry in _entries:
+		queued.append(entry.type)
+	return queued
+
+
+## How far the Unit in production is, from 0 to 1. 0 when the queue is empty.
+func fraction() -> float:
+	return 0.0 if _entries.is_empty() else progress / _entries[0].type.build_time
 
 
 ## The type in production, or null.

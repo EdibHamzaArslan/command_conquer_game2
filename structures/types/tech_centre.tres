@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="StructureType" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://structures/structure_type.gd" id="1"]
+[ext_resource type="Resource" path="res://structures/types/vehicle_factory.tres" id="2"]
+
+[resource]
+script = ExtResource("1")
+display_name = "Tech Centre"
+footprint = Vector2i(4, 4)
+height = 4.5
+max_hp = 1500.0
+vision_range = 20.0
+cost = 1200
+build_time = 25.0
+prerequisite = ExtResource("2")

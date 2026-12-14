@@ -2,6 +2,7 @@
 
 [ext_resource type="Script" path="res://units/unit_type.gd" id="1_sorlx"]
 [ext_resource type="Resource" path="res://units/types/rifle_squad.tres" id="2_da8jy"]
+[ext_resource type="Resource" path="res://units/types/missile_team.tres" id="4_missile"]
 [ext_resource type="Script" path="res://structures/structure_type.gd" id="3_t7aig"]
 
 [resource]
@@ -13,4 +14,4 @@ max_hp = 1000.0
 vision_range = 20.0
 cost = 500
 build_time = 12.0
-produces = Array[ExtResource("1_sorlx")]([ExtResource("2_da8jy")])
+produces = Array[ExtResource("1_sorlx")]([ExtResource("2_da8jy"), ExtResource("4_missile")])

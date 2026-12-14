@@ -20,5 +20,8 @@ extends Resource
 @export var cost := 100
 ## Seconds in its producer's queue. Placeholder until the balance numbers (issue #19).
 @export var build_time := 10.0
+## The res:// path of the Structure type the Side must currently own to queue this Unit, or ""
+## (issue #10). A path, not a reference: the Tech Centre's own Prerequisite chain leads back here.
+@export var prerequisite_path := ""
 ## Whether it gathers Supply: takes gather Orders and shuttles between caches and depots (issue #3).
 @export var gathers := false

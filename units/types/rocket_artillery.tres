@@ -1,0 +1,28 @@
+[gd_resource type="Resource" script_class="UnitType" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://units/unit_type.gd" id="1"]
+[ext_resource type="Script" path="res://combat/weapon_type.gd" id="2"]
+
+[sub_resource type="Resource" id="Weapon_1"]
+script = ExtResource("2")
+damage = 50.0
+damage_type = 2
+attack_range = 40.0
+cooldown = 4.0
+shot_delay = 1.2
+splash_radius = 4.0
+fires_while_moving = false
+
+[resource]
+script = ExtResource("1")
+display_name = "Rocket Artillery"
+speed = 3.5
+radius = 1.2
+height = 2.0
+vision_range = 40.0
+max_hp = 150.0
+armour_class = 0
+weapon = SubResource("Weapon_1")
+cost = 800
+build_time = 22.0
+prerequisite_path = "res://structures/types/tech_centre.tres"
