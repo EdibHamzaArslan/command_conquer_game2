@@ -130,3 +130,6 @@ _Avoid_: Hotkey group, squad (a Squad is one Unit)
 The arrangement a group of Units takes at the end of a shared move Order: a grid facing the direction of travel.
 _Avoid_: Group shape, spread
 
+**Lane**:
+One of the map's three routes between the two bases, kept apart by impassable walls and rocks: north, centre and south.
+_Avoid_: Path, corridor, route (as a map feature)

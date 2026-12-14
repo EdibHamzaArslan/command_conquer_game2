@@ -24,11 +24,12 @@ static func footprint_rect(centre: Vector3, cells: Vector2i) -> Rect2:
 
 
 ## Whether a Structure may go on `rect`. It must lie on the map, wholly within the Build radius
-## of one of `own_centres` (the Side's Structures), overlap none of `structures`, keep a one-cell
+## of one of `own_centres` (the Side's Structures), overlap none of `structures` nor the map's
+## obstacles, keep a one-cell
 ## gap around each of `caches`, have every cell Visible to the Side's `vision`, and hold none of
 ## `enemy_positions` (enemy Units). Friendly Units don't block: they are moved out.
 static func is_valid(rect: Rect2, own_centres: Array, structures: Array, caches: Array, vision: Vision, enemy_positions: Array) -> bool:
-	if not Rect2(0, 0, Map.SIZE, Map.SIZE).encloses(rect):
+	if not Rect2(0, 0, Map.SIZE, Map.SIZE).encloses(rect) or Map.blocked(rect):
 		return false
 	if not own_centres.any(func(centre: Vector3) -> bool: return _within_build_radius(rect, centre)):
 		return false

@@ -126,10 +126,10 @@ func _footprints() -> Array[Rect2]:
 	return rects
 
 
-## Where a body of `radius` near `at` can stand: on the map and clear of
+## Where a body of `radius` near `at` can stand: on the map and clear of the obstacles and of
 ## `rects`. Stepping out of one may step into another, so it goes round a few times.
 func _clear_spot(at: Vector3, radius: float, rects: Array[Rect2]) -> Vector3:
-	var blockers := rects
+	var blockers: Array[Rect2] = rects + Map.OBSTACLES
 	at = Map.clamp_to_bounds(at)
 	for pass_number in 3:
 		for rect in blockers:
