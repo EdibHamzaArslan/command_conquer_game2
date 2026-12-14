@@ -61,10 +61,18 @@ static func _tier(entity: Object) -> Tier:
 	return Tier.UNARMED_STRUCTURE if entity.is_structure() else Tier.UNARMED_UNIT
 
 
-## Whether an Entity keeps `target`: only while it lives and its Side's `vision` sees it.
+## Whether an Entity keeps `target`: only while it lives and its Side's `vision` sees it, a Unit
+## by its centre cell, a Structure by any cell of its footprint (ADR-0003).
 ## Untyped on purpose: a target freed since it was picked can't pass a typed argument.
 static func keeps_target(target: Variant, vision: Vision) -> bool:
-	return is_instance_valid(target) and target.is_alive() and vision.sees(target.global_position)
+	return is_instance_valid(target) and target.is_alive() and vision.sees_any(footprint_of(target))
+
+
+## The ground rectangle (x, z) an Entity covers: its footprint, or for a Unit just its centre.
+static func footprint_of(entity: Object) -> Rect2:
+	var half: Vector2 = entity.footprint_half_extents()
+	var at: Vector3 = entity.global_position
+	return Rect2(at.x - half.x, at.z - half.y, half.x * 2.0, half.y * 2.0)
 
 
 ## Whether an Entity shooting `target` (or nothing) turns on `attacker`, an armed enemy that just

@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="StructureType" format=3]
+
+[ext_resource type="Resource" path="res://structures/types/supply_depot.tres" id="1_c5ivx"]
+[ext_resource type="Script" path="res://units/unit_type.gd" id="2_diutp"]
+[ext_resource type="Resource" path="res://units/types/supply_truck.tres" id="3_1o6ni"]
+[ext_resource type="Script" path="res://structures/structure_type.gd" id="4_ml1n2"]
+
+[resource]
+script = ExtResource("4_ml1n2")
+display_name = "Vehicle Factory"
+footprint = Vector2i(5, 5)
+height = 3.5
+max_hp = 1500.0
+vision_range = 20.0
+cost = 1000
+build_time = 20.0
+prerequisite = ExtResource("1_c5ivx")
+produces = Array[ExtResource("2_diutp")]([ExtResource("3_1o6ni")])

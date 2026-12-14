@@ -76,3 +76,29 @@ func test_off_the_map_is_never_seen() -> void:
 
 	assert_int(vision.state_at(Vector3(-5, 0, 128))).is_equal(Vision.SHROUD)
 	assert_bool(vision.sees(Vector3(-5, 0, 128))).is_false()
+
+
+func test_a_footprint_is_seen_when_any_of_its_cells_is() -> void:
+	var vision := Vision.new()
+	# The disc reaches x 50 at most; the footprint spans x 48..56, so only its west column is Visible.
+	_update(vision, [Vector3(40, 0, 128)], 10.0)
+
+	assert_bool(vision.sees_any(Rect2(48, 124, 8, 8))).is_true()
+	assert_bool(vision.sees_all(Rect2(48, 124, 8, 8))).is_false()
+	assert_bool(vision.sees_any(Rect2(54, 124, 8, 8))).is_false()
+
+
+func test_a_footprint_is_wholly_seen_when_every_cell_is() -> void:
+	var vision := Vision.new()
+	_update(vision, [Vector3(40, 0, 128)], 10.0)
+
+	assert_bool(vision.sees_all(Rect2(36, 124, 8, 8))).is_true()
+	assert_bool(vision.sees_all(Rect2(36, 124, 18, 8))).is_false()
+
+
+func test_a_footprint_without_extent_is_seen_by_its_centre_cell() -> void:
+	var vision := Vision.new()
+	_update(vision, [Vector3(40, 0, 128)], 10.0)
+
+	assert_bool(vision.sees_any(Rect2(48, 128, 0, 0))).is_true()
+	assert_bool(vision.sees_any(Rect2(53, 128, 0, 0))).is_false()

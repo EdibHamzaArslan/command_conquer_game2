@@ -18,10 +18,15 @@ const JAM_GIVE_UP_SECONDS := 0.6
 const REPATH_DISTANCE := 1.0
 
 ## The Order the Unit carries out. IDLE engages what it sees and walks back to its post.
-enum Order { IDLE, MOVE, ATTACK, ATTACK_MOVE }
+## GATHER shuttles Supply between caches and depots (gatherers only, issue #3).
+enum Order { IDLE, MOVE, ATTACK, ATTACK_MOVE, GATHER }
+## Where a gatherer is in its shuttle.
+enum Trip { TO_CACHE, LOADING, TO_DEPOT }
 
 var side: Side
 var type: UnitType
+## The match it fights in: where a gatherer looks up caches and depots.
+var skirmish: Skirmish
 var hp: float
 var order := Order.IDLE
 ## The enemy the Unit is shooting or pursuing, or null.
@@ -44,6 +49,14 @@ var _heading: Vector3
 ## An idle Unit walking back to its post picks no new target until it arrives.
 var _returning := false
 var _jammed_seconds := 0.0
+## Supply a gatherer carries. Lost if it is destroyed (issue #3).
+var cargo := 0
+var _trip := Trip.TO_CACHE
+## The cache a gatherer loads from, or null to pick the nearest explored one.
+var _cache: SupplyCache = null
+var _loading_left := 0.0
+## The depot a gatherer is heading for, to notice when the nearest one changes.
+var _depot: Structure = null
 
 @onready var _agent: NavigationAgent3D = $NavigationAgent3D
 @onready var _view: MeshInstance3D = $View
@@ -102,6 +115,23 @@ func attack_move_to(point: Vector3) -> void:
 	_go(point)
 
 
+## Shuttles Supply from `cache` (or with null, the nearest explored one) to the nearest friendly
+## depot until no cache is left in range (issue #3). Called by the owning Side's gate only.
+func gather(cache: SupplyCache) -> void:
+	_set_order(Order.GATHER, global_position)
+	_cache = cache
+	_trip = Trip.TO_DEPOT if cargo >= Economy.TRUCK_LOAD else Trip.TO_CACHE
+
+
+## Puts the Unit at `point` at once, stopping it there: to step off a footprint about to be
+## built on (issue #4). It keeps its Order.
+func nudge_to(point: Vector3) -> void:
+	global_position = point
+	_post = point if order == Order.IDLE else _post
+	if _agent.is_navigation_finished():
+		_stop()
+
+
 func _set_order(p_order: Order, destination: Vector3) -> void:
 	order = p_order
 	target = null
@@ -131,7 +161,10 @@ func _physics_process(delta: float) -> void:
 	if not _alive:
 		return
 	_cooldown_left -= delta
-	_fight()
+	if order == Order.GATHER:
+		_gather(delta)
+	else:
+		_fight()
 	var desired := Vector3.ZERO
 	if not _agent.is_navigation_finished():
 		_give_up_if_jammed(delta)
@@ -166,6 +199,58 @@ func _fight() -> void:
 		if order != Order.IDLE:
 			order = Order.IDLE
 			_post = global_position
+
+
+## One tick of a gather Order: head for the cache, load, carry the load to the nearest depot,
+## unload, repeat. Out of caches in range, it unloads what it carries and goes idle (issue #3).
+func _gather(delta: float) -> void:
+	match _trip:
+		Trip.TO_CACHE:
+			if not (is_instance_valid(_cache) and not _cache.is_empty()):
+				_cache = Economy.next_cache(global_position, skirmish.caches, side.vision) as SupplyCache
+			if _cache == null:
+				if cargo > 0:
+					_trip = Trip.TO_DEPOT
+				else:
+					_stop_gathering()
+				return
+			if Combat.range_to(global_position, _cache) <= Economy.DOCK_REACH:
+				_stop()
+				_trip = Trip.LOADING
+				_loading_left = Economy.LOAD_SECONDS
+			elif _agent.is_navigation_finished() or _heading != _cache.global_position:
+				_go(_cache.global_position)
+		Trip.LOADING:
+			if not is_instance_valid(_cache) or _cache.is_empty():
+				_trip = Trip.TO_CACHE  # another truck took the last of it
+				return
+			_loading_left -= delta
+			if _loading_left <= 0.0:
+				cargo += _cache.take(Economy.TRUCK_LOAD - cargo)
+				_trip = Trip.TO_DEPOT if cargo >= Economy.TRUCK_LOAD else Trip.TO_CACHE
+		Trip.TO_DEPOT:
+			# The nearest depot, every tick: a destroyed one is passed over for the next (issue #3).
+			var depot := Economy.nearest(global_position, skirmish.depots_of(side)) as Structure
+			if depot == null:
+				_stop()  # wait, load and all, until there is a depot again
+				return
+			if Combat.range_to(global_position, depot) <= Economy.DOCK_REACH:
+				side.supply += cargo
+				cargo = 0
+				_trip = Trip.TO_CACHE
+			elif _agent.is_navigation_finished() or not is_instance_valid(_depot) or _depot != depot:
+				# To the nearest point of its edge, not its centre: the centre is a hole in the
+				# navmesh, which could snap to the far side.
+				_depot = depot
+				_go(Economy.nearest_point(depot.rect(), global_position))
+
+
+## Ends a gather Order: the truck stands idle where it is.
+func _stop_gathering() -> void:
+	order = Order.IDLE
+	_post = global_position
+	_cache = null
+	_stop()
 
 
 ## Whether the Unit holds on to `enemy`: alive and seen, and for an idle Unit, not dragging it
@@ -218,6 +303,7 @@ func take_hit(amount: float, attacker: Node3D) -> void:
 func _die() -> void:
 	_alive = false
 	target = null
+	cargo = 0
 	died.emit()
 	queue_free()
 

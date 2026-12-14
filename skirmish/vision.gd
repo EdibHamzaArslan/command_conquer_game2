@@ -45,6 +45,43 @@ func sees(point: Vector3) -> bool:
 	return state_at(point) == VISIBLE
 
 
+## Whether any cell under a ground rectangle (x, z) is Visible. A Structure is seen when any
+## cell of its footprint is (ADR-0003); a zero-size rect asks the one cell under its point.
+func sees_any(rect: Rect2) -> bool:
+	if not Rect2(0, 0, Map.SIZE, Map.SIZE).intersects(rect, true):
+		return false  # off the map is never seen
+	var cells := _cells_under(rect)
+	for y in range(cells.position.y, cells.end.y):
+		for x in range(cells.position.x, cells.end.x):
+			if current.get_pixel(x, y).r > 0.7:
+				return true
+	return false
+
+
+## Whether every cell under a ground rectangle (x, z) is Visible, as placing a Structure needs.
+## Ground off the map is never seen.
+func sees_all(rect: Rect2) -> bool:
+	if not (Map.contains(Vector3(rect.position.x, 0, rect.position.y)) and Map.contains(Vector3(rect.end.x, 0, rect.end.y))):
+		return false
+	var cells := _cells_under(rect)
+	for y in range(cells.position.y, cells.end.y):
+		for x in range(cells.position.x, cells.end.x):
+			if current.get_pixel(x, y).r <= 0.7:
+				return false
+	return true
+
+
+## The cells a ground rectangle covers, clipped to the map. A cell it only touches at an edge
+## doesn't count; a zero-size rect covers the cell under its point.
+static func _cells_under(rect: Rect2) -> Rect2i:
+	var first := Vector2i(floori(rect.position.x / CELL), floori(rect.position.y / CELL))
+	var last := Vector2i(ceili(rect.end.x / CELL) - 1, ceili(rect.end.y / CELL) - 1)
+	last = last.max(first)
+	first = first.clamp(Vector2i.ZERO, Vector2i(CELLS - 1, CELLS - 1))
+	last = last.clamp(Vector2i.ZERO, Vector2i(CELLS - 1, CELLS - 1))
+	return Rect2i(first, last - first + Vector2i.ONE)
+
+
 ## Fills every cell whose centre lies within `radius` of `centre`, one row span at a time.
 ## fill_rect clips spans that overhang the map's edge.
 static func _stamp(image: Image, centre: Vector3, radius: float, value: Color) -> void:

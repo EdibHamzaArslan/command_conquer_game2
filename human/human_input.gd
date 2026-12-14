@@ -1,8 +1,10 @@
 class_name HumanInput
 extends Node
 ## The human's hands on the Skirmish: turns mouse and number keys into a selection and Orders
-## (issues #11, #5). Right-click orders a move, or an attack on a seen enemy; Ctrl+right-click
-## on the ground orders an Attack-move. (A is taken: WASD pans the camera.)
+## (issues #11, #5, #3, #4). Right-click orders a move, an attack on a seen enemy Unit or
+## Structure, or for trucks a gather from the cache clicked; Ctrl+right-click on the ground orders
+## an Attack-move. (A is taken: WASD pans the camera.) In placement mode a ghost footprint follows
+## the cursor; left-click places the Ready Structure, right-click or Esc leaves the mode.
 ## Orders go through the human Side's gate, the same one the AI uses (ADR-0002).
 
 ## How far from a Unit's on-screen body a click may land and still pick it.
@@ -27,6 +29,10 @@ var _groups := {}
 var _last_recall_key := KEY_NONE
 var _last_recall_msec := 0
 var _drag_box := ColorRect.new()
+## Whether the ghost of the Ready Structure follows the cursor (issue #4).
+var placing := false
+var _ghost := MeshInstance3D.new()
+var _ghost_material := StandardMaterial3D.new()
 
 @onready var _skirmish: Skirmish = get_parent()
 
@@ -37,10 +43,20 @@ func _ready() -> void:
 	_drag_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_drag_box.visible = false
 	layer.add_child(_drag_box)
+	var panel := BuildMenuPanel.new()
+	panel.input = self
+	panel.skirmish = _skirmish
+	layer.add_child(panel)
 	add_child(layer)
+	_ghost_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_ghost_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_ghost.material_override = _ghost_material
+	_ghost.visible = false
+	_skirmish.add_child.call_deferred(_ghost)
 
 
 func _process(_delta: float) -> void:
+	_update_ghost()
 	selection.assign(_live(selection))
 	if _shown == selection:
 		return
@@ -52,7 +68,49 @@ func _process(_delta: float) -> void:
 	_shown = selection.duplicate()
 
 
+## Enters placement mode for the Ready Structure. Does nothing unless one is Ready.
+func begin_placement() -> void:
+	placing = _skirmish.human.build_menu.state == BuildMenu.State.READY
+
+
+## Leaves placement mode. The Structure stays Ready (issue #4).
+func end_placement() -> void:
+	placing = false
+	_ghost.visible = false
+
+
+## Places the Ready Structure at the ground under `screen_position`. Placement mode ends when it
+## is placed; an invalid spot changes nothing.
+func place_at(screen_position: Vector2) -> void:
+	var point: Variant = camera.ground_point(screen_position)
+	if point != null and _skirmish.human.order_place(point):
+		end_placement()
+
+
+func _update_ghost() -> void:
+	if placing and _skirmish.human.build_menu.state != BuildMenu.State.READY:
+		end_placement()  # cancelled from the panel, or the Command Post was lost
+	if not placing:
+		return
+	var point: Variant = camera.ground_point(get_viewport().get_mouse_position())
+	_ghost.visible = point != null
+	if point == null:
+		return
+	var rect := _skirmish.human.placement_rect(point)
+	var box := _ghost.mesh as BoxMesh
+	if box == null:
+		box = BoxMesh.new()
+		_ghost.mesh = box
+	box.size = Vector3(rect.size.x, 0.4, rect.size.y)
+	_ghost.global_position = Vector3(rect.get_center().x, 0.2, rect.get_center().y)
+	var valid := _skirmish.human.can_place(point)
+	_ghost_material.albedo_color = Color(0.2, 0.9, 0.3, 0.45) if valid else Color(0.95, 0.2, 0.2, 0.45)
+
+
 func _unhandled_input(event: InputEvent) -> void:
+	if placing and _placement_input(event):
+		get_viewport().set_input_as_handled()
+		return
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
 		if event.pressed:
 			_press_position = event.position
@@ -71,6 +129,20 @@ func _unhandled_input(event: InputEvent) -> void:
 		_on_group_key(event.keycode, event.ctrl_pressed, event.shift_pressed)
 	elif event.is_action_pressed("ui_cancel"):
 		selection.clear()
+
+
+## Placement mode's own input: left-click places, right-click or Esc leaves. True if consumed.
+func _placement_input(event: InputEvent) -> bool:
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		place_at(event.position)
+		return true
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_RIGHT:
+		end_placement()
+		return true
+	if event.is_action_pressed("ui_cancel"):
+		end_placement()
+		return true
+	return false
 
 
 ## Ctrl+N saves the selection as group N, Shift+N adds the selection to it, and N recalls it.
@@ -108,12 +180,18 @@ func _order(screen_position: Vector2, attack_move: bool) -> void:
 	selection.assign(_live(selection))  # one dead Unit would make the gate refuse the whole Order
 	if selection.is_empty():
 		return
-	var enemy := _unit_at(screen_position, _seen_enemies())
+	var enemy: Node3D = _unit_at(screen_position, _seen_enemies())
+	var target: Variant = camera.ground_point(screen_position)
+	if enemy == null and target != null:
+		enemy = _structure_at(target)
 	if enemy:
 		_skirmish.human.order_attack(selection, enemy)
 		return
-	var target: Variant = camera.ground_point(screen_position)
 	if target == null:
+		return
+	var cache := _cache_at(target)
+	if cache and selection.all(func(unit: Unit) -> bool: return unit.type.gathers):
+		_skirmish.human.order_gather(selection, cache)
 		return
 	if attack_move:
 		_skirmish.human.order_attack_move(selection, Map.clamp_to_bounds(target))
@@ -167,6 +245,23 @@ func _unit_at(screen_position: Vector2, units: Array[Unit]) -> Unit:
 
 func _own_units() -> Array[Unit]:
 	return _skirmish.units.filter(func(unit: Unit) -> bool: return unit.side == _skirmish.human)
+
+
+## The seen enemy Structure whose footprint holds the ground `point`, or null (ADR-0003).
+func _structure_at(point: Vector3) -> Structure:
+	for structure in _skirmish.structures:
+		if structure.side != _skirmish.human and structure.rect().has_point(Vector2(point.x, point.z)) \
+				and _skirmish.human.vision.sees_any(structure.rect()):
+			return structure
+	return null
+
+
+## The cache whose square (with a little slack) holds the ground `point`, or null.
+func _cache_at(point: Vector3) -> SupplyCache:
+	for cache in _skirmish.caches:
+		if cache.rect().grow(1.0).has_point(Vector2(point.x, point.z)):
+			return cache
+	return null
 
 
 ## The enemy Units the human Side sees now: the only ones it may pick (ADR-0003).

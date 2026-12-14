@@ -16,3 +16,9 @@ extends Resource
 @export var armour_class := Combat.ArmourClass.LIGHT
 ## The one Weapon the Unit carries, or null if it is unarmed (issue #5).
 @export var weapon: WeaponType
+## Supply paid in full when queued (issue #3). Placeholder until the balance numbers (issue #19).
+@export var cost := 100
+## Seconds in its producer's queue. Placeholder until the balance numbers (issue #19).
+@export var build_time := 10.0
+## Whether it gathers Supply: takes gather Orders and shuttles between caches and depots (issue #3).
+@export var gathers := false

@@ -3,6 +3,8 @@ extends Node3D
 ## Owns all match state: Sides, Entities and the map (ADR-0002). No autoload holds match state.
 
 const UNIT_SCENE := preload("res://units/unit.tscn")
+const STRUCTURE_SCENE := preload("res://structures/structure.tscn")
+const COMMAND_POST := preload("res://structures/types/command_post.tres")
 ## Physics ticks between two Vision updates of one Side: 5 Hz at 60 Hz (issue #15).
 const VISION_TICKS := 12
 ## Physics ticks between two target scans of one Unit: 10 Hz, staggered across Units (ADR-0002).
@@ -15,6 +17,10 @@ var red := Side.new("Red", Color(0.9, 0.2, 0.2))
 var human := blue
 ## Every live Unit of every Side.
 var units: Array[Unit] = []
+## Every live Structure of every Side.
+var structures: Array[Structure] = []
+## Every Supply cache still holding Supply (issue #3).
+var caches: Array[SupplyCache] = []
 
 var _tick := 0
 ## Shots in flight (issue #5). Each lands on its target after the Weapon's shot delay, or is
@@ -25,14 +31,112 @@ var _shots: Array[Shot] = []
 var fog := ImageTexture.create_from_image(human.vision.current)
 
 
+@onready var map: Map = $Map
+
+
+func _init() -> void:
+	blue.skirmish = self
+	red.skirmish = self
+
+
 func _ready() -> void:
 	RenderingServer.global_shader_parameter_set(&"fog_tex", fog)
+	for i in Map.CACHES.size():
+		var rich := i == Map.CACHES.size() - 1
+		spawn_cache(Map.CACHES[i], Economy.RICH_CACHE_SUPPLY if rich else Economy.CACHE_SUPPLY)
+
+
+## The starting kit (issues #3, #4): each Side's Command Post and starting Supply, no depot and no
+## trucks. Not part of _ready, so a test can build a bare Skirmish.
+func set_up_bases() -> void:
+	spawn_structure(blue, COMMAND_POST, Map.BLUE_BASE)
+	spawn_structure(red, COMMAND_POST, Map.RED_BASE)
+	blue.supply = Economy.STARTING_SUPPLY
+	red.supply = Economy.STARTING_SUPPLY
+
+
+func spawn_cache(at: Vector3, supply: int) -> SupplyCache:
+	var cache := SupplyCache.new()
+	cache.supply = supply
+	cache.position = at
+	add_child(cache)
+	caches.append(cache)
+	# An emptied cache leaves at once, so no truck heads for it in between.
+	cache.emptied.connect(caches.erase.bind(cache))
+	cache.tree_exiting.connect(caches.erase.bind(cache))
+	cache.show_seen(human.vision.state_at(at) != Vision.SHROUD)
+	return cache
+
+
+## Puts a Structure of `type` on the map at `at`, centred there, at full HP. No rules are checked:
+## the Side's gate does that (Side.order_place).
+func spawn_structure(side: Side, type: StructureType, at: Vector3) -> Structure:
+	var structure: Structure = STRUCTURE_SCENE.instantiate()
+	structure.side = side
+	structure.type = type
+	structure.position = at
+	add_child(structure)
+	structures.append(structure)
+	structure.tree_exiting.connect(structures.erase.bind(structure))
+	# A destroyed Structure leaves at once, like a dead Unit.
+	structure.died.connect(_on_structure_destroyed.bind(structure))
+	structure.produced.connect(func(unit_type: UnitType) -> void: _bring_out(structure, unit_type))
+	if side != human:
+		structure.show_seen(human.vision.sees_any(structure.rect()))
+	map.set_holes(_footprints())
+	return structure
+
+
+## Places a Structure a Side's gate has checked: friendly Units standing on the footprint step
+## out first (issue #4), and a Supply Depot brings out its free truck (issue #10).
+func place_structure(side: Side, type: StructureType, at: Vector3) -> Structure:
+	var rect := Placement.footprint_rect(at, type.footprint)
+	for unit in units:
+		if unit.side == side:
+			unit.nudge_to(Placement.way_out(rect, unit.global_position, unit.type.radius + 0.5))
+	var structure := spawn_structure(side, type, at)
+	if type.free_unit:
+		_bring_out(structure, type.free_unit)
+	return structure
+
+
+## A Unit of `type` comes out of `structure`'s exit. A gatherer starts gathering at once.
+func _bring_out(structure: Structure, type: UnitType) -> void:
+	# Clear of the map's edge and of any Structure built against the exit.
+	var at := Map.clamp_to_bounds(structure.exit_point())
+	for other in structures:
+		at = Placement.way_out(other.rect(), at, type.radius + 0.5)
+	var unit := spawn_unit(structure.side, type, at)
+	if type.gathers:
+		unit.gather(null)
+
+
+## A destroyed Structure stops counting at once: as an eye, a target, a Prerequisite, a Command
+## Post and a hole in the navmesh.
+func _on_structure_destroyed(structure: Structure) -> void:
+	structures.erase(structure)
+	map.set_holes(_footprints())
+	structure.side.recheck_build_menu()
+
+
+func _footprints() -> Array[Rect2]:
+	var rects: Array[Rect2] = []
+	for structure in structures:
+		rects.append(structure.rect())
+	return rects
+
+
+## The live Supply Depots of `side`: where its trucks unload (issue #3).
+func depots_of(side: Side) -> Array[Structure]:
+	return structures.filter(func(structure: Structure) -> bool:
+		return structure.side == side and structure.type.is_depot and structure.is_alive())
 
 
 func spawn_unit(side: Side, type: UnitType, at: Vector3) -> Unit:
 	var unit: Unit = UNIT_SCENE.instantiate()
 	unit.side = side
 	unit.type = type
+	unit.skirmish = self
 	unit.position = at
 	add_child(unit)
 	units.append(unit)
@@ -54,6 +158,8 @@ func _physics_process(delta: float) -> void:
 		_update_vision(blue)
 	if _tick % VISION_TICKS == VISION_TICKS / 2:
 		_update_vision(red)
+	blue.build_menu.advance(delta)
+	red.build_menu.advance(delta)
 	_land_shots(delta)
 	_scan_targets()
 	_tick += 1
@@ -101,10 +207,10 @@ func _hit(shot: Shot) -> void:
 	if shot.weapon.splash_radius > 0.0:
 		victims = Combat.splash_victims(shot.target.global_position, shot.weapon.splash_radius, enemies_of(shot.side))
 	# The shooter may have died since it fired; then nobody gets return fire.
-	var attacker := instance_from_id(shot.shooter_id) as Unit
+	var attacker := instance_from_id(shot.shooter_id) as Node3D
 	if attacker and not attacker.is_alive():
 		attacker = null
-	for victim: Unit in victims:
+	for victim: Node3D in victims:
 		var amount := Combat.damage(shot.weapon.damage, shot.weapon.damage_type, victim.type.armour_class)
 		victim.take_hit(amount, attacker)
 
@@ -120,9 +226,12 @@ func _scan_targets() -> void:
 		unit.scan(enemies[unit.side])
 
 
-## Every live Unit not on `side`.
-func enemies_of(side: Side) -> Array[Unit]:
-	return units.filter(func(unit: Unit) -> bool: return unit.side != side)
+## Every live Unit and Structure not on `side`.
+func enemies_of(side: Side) -> Array:
+	var enemies := []
+	enemies.append_array(units.filter(func(unit: Unit) -> bool: return unit.side != side))
+	enemies.append_array(structures.filter(func(structure: Structure) -> bool: return structure.side != side))
+	return enemies
 
 
 ## Draws an enemy Unit only while the human Side sees it. Runs every frame, after the physics
@@ -131,6 +240,11 @@ func _process(_delta: float) -> void:
 	for unit in units:
 		if unit.side != human:
 			unit.show_seen(human.vision.sees(unit.global_position))
+	for structure in structures:
+		if structure.side != human:
+			structure.show_seen(human.vision.sees_any(structure.rect()))
+	for cache in caches:
+		cache.show_seen(human.vision.state_at(cache.global_position) != Vision.SHROUD)
 
 
 func _update_vision(side: Side) -> void:
@@ -140,6 +254,10 @@ func _update_vision(side: Side) -> void:
 		if unit.side == side:
 			centres.append(unit.global_position)
 			radii.append(unit.type.vision_range)
+	for structure in structures:
+		if structure.side == side:
+			centres.append(structure.global_position)
+			radii.append(structure.type.vision_range)
 	side.vision.update(centres, radii)
 	if side == human:
 		fog.update(human.vision.current)

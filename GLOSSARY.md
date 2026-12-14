@@ -51,6 +51,18 @@ _Avoid_: Deposit, field, node, mine
 The Command Post's list from which a Side builds Structures, one at a time. A finished Structure waits there, Ready, until the Side places it.
 _Avoid_: Sidebar, construction queue, build bar
 
+**Footprint**:
+The rectangle of 2 m grid cells a Structure covers. Structures never rotate. Placement, Vision and range to a Structure are all measured against it.
+_Avoid_: Base, tile, plot
+
+**Placement mode**:
+The state in which a Side's Ready Structure follows the cursor as a ghost Footprint, green where it may go and red where not, until it is placed or the mode is left.
+_Avoid_: Build mode, construction mode
+
+**Production queue**:
+A producing Structure's own line of Units being made, paid in full when queued and brought out one at a time at the producer's exit.
+_Avoid_: Build queue, training queue
+
 **Prerequisite**:
 A Structure a Side must currently own before it can build a given Unit or Structure. Losing the last one locks that item again.
 _Avoid_: Requirement, tech requirement, unlock

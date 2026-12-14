@@ -102,6 +102,14 @@ func test_a_target_is_kept_while_alive_and_seen() -> void:
 	assert_bool(Combat.keeps_target(null, vision)).is_false()
 
 
+func test_a_structure_is_kept_while_any_cell_of_its_footprint_is_seen() -> void:
+	# The Vision disc ends at x 80; this footprint spans x 78..94, its centre unseen.
+	var structure := Dummy.new(Vector3(86, 0, 128), false, true)
+	structure.footprint = Vector2(8, 8)
+
+	assert_bool(Combat.keeps_target(structure, _vision())).is_true()
+
+
 func test_return_fire_replaces_no_target_or_an_unarmed_one_but_never_an_armed_one() -> void:
 	var vision := _vision()
 	var attacker := Dummy.new(Vector3(50, 0, 128))
