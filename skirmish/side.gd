@@ -8,6 +8,12 @@ var name: String
 var color: Color
 ## What this Side sees. Every rule about seeing asks it (ADR-0003).
 var vision := Vision.new()
+## Supply in hand (issue #3). Changes only by paying, refunds and trucks unloading; never negative.
+var supply := 0
+## The one Structure building or Ready at a time (issue #4).
+var build_menu := BuildMenu.new()
+## The match this Side plays in: where its gate looks up Structures, caches and enemy Units.
+var skirmish: Skirmish
 
 
 func _init(p_name: String, p_color: Color) -> void:
@@ -40,13 +46,121 @@ func order_attack_move(units: Array, target: Vector3) -> bool:
 ## Orders `units` to attack `enemy` (issue #5). Valid only for a live enemy this Side sees now.
 ## Returns false and changes nothing if the Order is invalid.
 func order_attack(units: Array, enemy: Variant) -> bool:
-	if not _owns_all(units) or not (is_instance_valid(enemy) and enemy is Unit):
+	if not _owns_all(units) or not (is_instance_valid(enemy) and (enemy is Unit or enemy is Structure)):
 		return false
 	if enemy.side == self or not Combat.keeps_target(enemy, vision):
 		return false
 	for unit: Unit in units:
 		unit.attack(enemy)
 	return true
+
+
+## Orders the gatherers `units` to gather from `cache` (issue #3). Valid only for a non-empty
+## cache this Side has explored: one under Shroud can't be gathered (issue #15).
+## Returns false and changes nothing if the Order is invalid.
+func order_gather(units: Array, cache: Variant) -> bool:
+	if not _owns_all(units) or not units.all(func(unit: Unit) -> bool: return unit.type.gathers):
+		return false
+	if not (is_instance_valid(cache) and cache is SupplyCache) or cache.is_empty():
+		return false
+	if vision.state_at(cache.global_position) == Vision.SHROUD:
+		return false
+	for unit: Unit in units:
+		unit.gather(cache)
+	return true
+
+
+## Whether the Side may start building `type` now: it is in the Build menu, the Side owns a
+## Command Post (issue #4) and the type's Prerequisite (issue #10). Supply and the one-at-a-time
+## limit are the Build menu's to check.
+func can_build(type: StructureType) -> bool:
+	if not type.buildable or not owns_command_post():
+		return false
+	return type.prerequisite == null or owns(type.prerequisite)
+
+
+## Starts building `type` in the Build menu, paying in full. False, changing nothing, if invalid.
+func order_build(type: StructureType) -> bool:
+	return can_build(type) and build_menu.start(type, self)
+
+
+## Cancels what the Build menu is building or holds Ready, with a full refund (issue #4).
+func order_cancel_build() -> bool:
+	if build_menu.state == BuildMenu.State.IDLE:
+		return false
+	build_menu.cancel(self)
+	return true
+
+
+## The footprint the Ready Structure would take if placed at `at`, snapped to the Vision grid.
+## Empty if nothing is Ready.
+func placement_rect(at: Vector3) -> Rect2:
+	if build_menu.state != BuildMenu.State.READY:
+		return Rect2()
+	return Placement.footprint_rect(Placement.snap(at, build_menu.type.footprint), build_menu.type.footprint)
+
+
+## Whether the Ready Structure may be placed at `at` (issue #4).
+func can_place(at: Vector3) -> bool:
+	if build_menu.state != BuildMenu.State.READY:
+		return false
+	var own_centres: Array = []
+	var footprints: Array = []
+	for structure: Structure in skirmish.structures:
+		footprints.append(structure.rect())
+		if structure.side == self:
+			own_centres.append(structure.global_position)
+	var caches := skirmish.caches.map(func(cache: SupplyCache) -> Rect2: return cache.rect())
+	var enemies := skirmish.units.filter(func(unit: Unit) -> bool: return unit.side != self) \
+		.map(func(unit: Unit) -> Vector3: return unit.global_position)
+	return Placement.is_valid(placement_rect(at), own_centres, footprints, caches, vision, enemies)
+
+
+## Places the Ready Structure at `at`, at full HP (issue #4). Returns it, or null and changes
+## nothing if the spot is invalid.
+func order_place(at: Vector3) -> Structure:
+	if not can_place(at):
+		return null
+	var type := build_menu.type
+	var centre := Placement.snap(at, type.footprint)
+	build_menu.take()
+	return skirmish.place_structure(self, type, centre)
+
+
+## Drops what the Build menu holds, with a full refund, once the Side may no longer build it:
+## its Command Post or Prerequisite is gone (issues #4, #10).
+func recheck_build_menu() -> void:
+	if build_menu.state != BuildMenu.State.IDLE and not can_build(build_menu.type):
+		build_menu.cancel(self)
+
+
+## Queues a Unit of `type` at `producer`, paying in full (issues #3, #10). False, changing
+## nothing, if the producer isn't this Side's live producer of `type` or the queue refuses it.
+func order_produce(producer: Variant, type: UnitType) -> bool:
+	if not _owns_producer(producer) or type not in producer.type.produces:
+		return false
+	return producer.queue.enqueue(type, self)
+
+
+## Cancels the last Unit queued at `producer`, with a full refund.
+func order_cancel_production(producer: Variant) -> bool:
+	return _owns_producer(producer) and producer.queue.cancel_last(self)
+
+
+func owns_command_post() -> bool:
+	return skirmish.structures.any(func(structure: Structure) -> bool:
+		return structure.side == self and structure.is_alive() and structure.type.is_command_post)
+
+
+## Whether the Side currently owns a live Structure of `type`: what a Prerequisite asks (issue #10).
+func owns(type: StructureType) -> bool:
+	return skirmish.structures.any(func(structure: Structure) -> bool:
+		return structure.side == self and structure.is_alive() and structure.type == type)
+
+
+func _owns_producer(producer: Variant) -> bool:
+	return is_instance_valid(producer) and producer is Structure and producer.side == self \
+		and producer.is_alive() and producer.queue != null
 
 
 func _formation(units: Array, target: Vector3) -> Array[Vector3]:

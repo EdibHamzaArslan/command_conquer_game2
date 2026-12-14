@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="StructureType" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://structures/structure_type.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+display_name = "Command Post"
+footprint = Vector2i(5, 5)
+height = 4.0
+max_hp = 3000.0
+vision_range = 24.0
+buildable = false
+is_command_post = true

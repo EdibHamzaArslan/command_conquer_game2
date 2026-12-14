@@ -23,3 +23,5 @@ vision_range = 24.0
 max_hp = 100.0
 armour_class = 0
 weapon = SubResource("Weapon_1")
+cost = 100
+build_time = 8.0

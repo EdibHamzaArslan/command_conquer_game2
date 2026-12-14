@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="UnitType" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://units/unit_type.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+display_name = "Supply Truck"
+speed = 6.0
+radius = 0.75
+height = 1.6
+vision_range = 16.0
+max_hp = 200.0
+armour_class = 0
+cost = 300
+build_time = 12.0
+gathers = true
