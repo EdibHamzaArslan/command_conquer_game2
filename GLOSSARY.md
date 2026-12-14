@@ -67,6 +67,10 @@ _Avoid_: Build queue, training queue
 A Structure a Side must currently own before it can build a given Unit or Structure. Losing the last one locks that item again.
 _Avoid_: Requirement, tech requirement, unlock
 
+**Unit cap**:
+The most Units a Side may have at once, the same for every Side; nothing raises it. Units queued at its producers count against it as well as Units on the map.
+_Avoid_: Population, supply limit, pop cap
+
 **Build radius**:
 The distance from a Side's existing Structures within which it may place a new Structure. Every Structure extends it.
 _Avoid_: Build range, base area, territory
@@ -125,3 +129,4 @@ _Avoid_: Hotkey group, squad (a Squad is one Unit)
 **Formation**:
 The arrangement a group of Units takes at the end of a shared move Order: a grid facing the direction of travel.
 _Avoid_: Group shape, spread
+

@@ -169,6 +169,51 @@ func test_refunding_everything_empties_the_queue() -> void:
 	assert_int(queue.size()).is_equal(0)
 
 
+func test_cancelling_by_type_refunds_every_match_and_keeps_the_rest_in_order() -> void:
+	var tank := UnitType.new()
+	tank.cost = 50
+	tank.build_time = 10.0
+	var side := _side(RIFLE_SQUAD.cost * 2 + tank.cost * 2)
+	var queue := ProductionQueue.new()
+	for type: UnitType in [RIFLE_SQUAD, tank, RIFLE_SQUAD, tank]:
+		queue.enqueue(type, side)
+	queue.advance(1.0)
+
+	assert_int(queue.cancel_where(func(type: UnitType) -> bool: return type == tank, side)).is_equal(2)
+
+	assert_int(side.supply).is_equal(tank.cost * 2)
+	assert_array(queue.types()).contains_exactly([RIFLE_SQUAD, RIFLE_SQUAD])
+	assert_float(queue.progress).is_equal(1.0)  # the Unit in production carried on
+
+
+func test_cancelling_the_unit_in_production_by_type_restarts_the_next() -> void:
+	var tank := UnitType.new()
+	tank.cost = 0
+	tank.build_time = 10.0
+	var side := _side(RIFLE_SQUAD.cost)
+	var queue := ProductionQueue.new()
+	queue.enqueue(tank, side)
+	queue.enqueue(RIFLE_SQUAD, side)
+	queue.advance(3.0)
+
+	queue.cancel_where(func(type: UnitType) -> bool: return type == tank, side)
+
+	assert_array(queue.types()).contains_exactly([RIFLE_SQUAD])
+	assert_float(queue.progress).is_equal(0.0)
+	assert_float(queue.fraction()).is_equal(0.0)
+
+
+func test_the_queue_reports_how_far_its_front_unit_is() -> void:
+	var side := _side(RIFLE_SQUAD.cost)
+	var queue := ProductionQueue.new()
+	assert_float(queue.fraction()).is_equal(0.0)
+	queue.enqueue(RIFLE_SQUAD, side)
+
+	queue.advance(RIFLE_SQUAD.build_time / 4.0)
+
+	assert_float(queue.fraction()).is_equal_approx(0.25, 0.001)
+
+
 # --- Placement --------------------------------------------------------------------------------
 
 func test_a_footprint_snaps_to_the_vision_grid() -> void:

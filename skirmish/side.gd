@@ -134,12 +134,65 @@ func recheck_build_menu() -> void:
 		build_menu.cancel(self)
 
 
+## Whether the Side may queue a Unit of `type` at `producer` now: its own live producer of
+## `type`, the Unit's extra Prerequisite owned (issue #10) and a free slot under the Unit cap
+## (issue #3). Supply and queue depth are the queue's to check.
+func can_produce(producer: Variant, type: UnitType) -> bool:
+	return makes(producer, type) and unit_count() < Economy.UNIT_CAP
+
+
+## Whether `producer` is this Side's live producer of `type` and the Side owns what `type` needs
+## beyond it: can_produce without the Unit cap.
+func makes(producer: Variant, type: UnitType) -> bool:
+	return _owns_producer(producer) and type in producer.type.produces and owns_prerequisite(type)
+
+
 ## Queues a Unit of `type` at `producer`, paying in full (issues #3, #10). False, changing
-## nothing, if the producer isn't this Side's live producer of `type` or the queue refuses it.
+## nothing, if the Side may not (can_produce) or the queue refuses it.
 func order_produce(producer: Variant, type: UnitType) -> bool:
-	if not _owns_producer(producer) or type not in producer.type.produces:
+	return can_produce(producer, type) and producer.queue.enqueue(type, self)
+
+
+## Whether the Side owns what `type` needs beyond its producer: true if it needs nothing.
+func owns_prerequisite(type: UnitType) -> bool:
+	return type.prerequisite_path.is_empty() or skirmish.structures.any(func(structure: Structure) -> bool:
+		return structure.side == self and structure.is_alive() \
+			and structure.type.resource_path == type.prerequisite_path)
+
+
+## What counts against the Unit cap (issue #3): the Side's live Units plus every Unit queued at
+## its producers, so a queued Unit holds its slot and coming out never breaks the cap. Counted,
+## not kept, so deaths, cancels and refunds need no bookkeeping.
+func unit_count() -> int:
+	var count: int = skirmish.units.reduce(func(total: int, unit: Unit) -> int:
+		return total + (1 if unit.side == self and unit.is_alive() else 0), 0)
+	for structure in skirmish.structures:
+		if structure.side == self and structure.is_alive() and structure.queue != null:
+			count += structure.queue.size()
+	return count
+
+
+## Cancels, with a full refund, every queued Unit whose extra Prerequisite the Side no longer
+## owns (issue #10). Units already out stay.
+func recheck_production() -> void:
+	for structure in skirmish.structures:
+		if structure.side == self and structure.is_alive() and structure.queue != null:
+			structure.queue.cancel_where(func(type: UnitType) -> bool: return not owns_prerequisite(type), self)
+
+
+## Orders this Side's armed Structure `turret` to shoot `enemy` (issue #5): a live enemy this Side
+## sees now, within the turret's Weapon range, since it can't move. Returns false and changes
+## nothing if the Order is invalid.
+func order_structure_attack(turret: Variant, enemy: Variant) -> bool:
+	if not (is_instance_valid(turret) and turret is Structure and turret.side == self \
+			and turret.is_alive() and turret.is_armed()):
 		return false
-	return producer.queue.enqueue(type, self)
+	if not (is_instance_valid(enemy) and (enemy is Unit or enemy is Structure)) or enemy.side == self:
+		return false
+	if not Combat.keeps_target(enemy, vision) or not turret.in_reach(enemy):
+		return false
+	turret.attack(enemy)
+	return true
 
 
 ## Cancels the last Unit queued at `producer`, with a full refund.

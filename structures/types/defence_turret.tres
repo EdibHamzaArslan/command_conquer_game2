@@ -1,0 +1,27 @@
+[gd_resource type="Resource" script_class="StructureType" load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://structures/structure_type.gd" id="1"]
+[ext_resource type="Script" path="res://combat/weapon_type.gd" id="2"]
+[ext_resource type="Resource" path="res://structures/types/barracks.tres" id="3"]
+
+[sub_resource type="Resource" id="Weapon_1"]
+script = ExtResource("2")
+damage = 40.0
+damage_type = 1
+attack_range = 24.0
+cooldown = 1.5
+shot_delay = 0.3
+splash_radius = 0.0
+fires_while_moving = false
+
+[resource]
+script = ExtResource("1")
+display_name = "Defence Turret"
+footprint = Vector2i(2, 2)
+height = 3.0
+max_hp = 1200.0
+vision_range = 26.0
+cost = 600
+build_time = 15.0
+prerequisite = ExtResource("3")
+weapon = SubResource("Weapon_1")

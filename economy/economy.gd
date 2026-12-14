@@ -27,6 +27,9 @@ const DOCK_REACH := 4.0
 const CACHE_RETARGET_RANGE := 80.0
 ## Most Units one producer may have queued, the one in production included.
 const QUEUE_DEPTH := 5
+## The flat per-Side Unit cap (issue #3): live Units plus Units queued at its producers. Nothing
+## raises it. Half the ~150-Unit performance target per Side.
+const UNIT_CAP := 75
 
 
 ## The cache a truck at `from` moves on to: the nearest non-empty one among `caches` within

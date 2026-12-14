@@ -81,6 +81,7 @@ func spawn_structure(side: Side, type: StructureType, at: Vector3) -> Structure:
 	# A destroyed Structure leaves at once, like a dead Unit.
 	structure.died.connect(_on_structure_destroyed.bind(structure))
 	structure.produced.connect(func(unit_type: UnitType) -> void: _bring_out(structure, unit_type))
+	structure.fired.connect(func(target: Node3D) -> void: fire(structure, target))
 	if side != human:
 		structure.show_seen(human.vision.sees_any(structure.rect()))
 	map.set_holes(_footprints())
@@ -88,25 +89,23 @@ func spawn_structure(side: Side, type: StructureType, at: Vector3) -> Structure:
 
 
 ## Places a Structure a Side's gate has checked: friendly Units standing on the footprint step
-## out first (issue #4), and a Supply Depot brings out its free truck (issue #10).
+## out first (issue #4), and a Supply Depot brings out its free truck (issue #10), unless the Side
+## is at its Unit cap (issue #3).
 func place_structure(side: Side, type: StructureType, at: Vector3) -> Structure:
 	var rect := Placement.footprint_rect(at, type.footprint)
 	for unit in units:
 		if unit.side == side:
-			unit.nudge_to(Placement.way_out(rect, unit.global_position, unit.type.radius + 0.5))
+			var out := Placement.way_out(rect, unit.global_position, unit.type.radius + 0.5)
+			unit.nudge_to(_clear_spot(out, unit.type.radius, [rect]))
 	var structure := spawn_structure(side, type, at)
-	if type.free_unit:
+	if type.free_unit and side.unit_count() < Economy.UNIT_CAP:
 		_bring_out(structure, type.free_unit)
 	return structure
 
 
 ## A Unit of `type` comes out of `structure`'s exit. A gatherer starts gathering at once.
 func _bring_out(structure: Structure, type: UnitType) -> void:
-	# Clear of the map's edge and of any Structure built against the exit.
-	var at := Map.clamp_to_bounds(structure.exit_point())
-	for other in structures:
-		at = Placement.way_out(other.rect(), at, type.radius + 0.5)
-	var unit := spawn_unit(structure.side, type, at)
+	var unit := spawn_unit(structure.side, type, _clear_spot(structure.exit_point(), type.radius, _footprints()))
 	if type.gathers:
 		unit.gather(null)
 
@@ -117,6 +116,7 @@ func _on_structure_destroyed(structure: Structure) -> void:
 	structures.erase(structure)
 	map.set_holes(_footprints())
 	structure.side.recheck_build_menu()
+	structure.side.recheck_production()
 
 
 func _footprints() -> Array[Rect2]:
@@ -124,6 +124,17 @@ func _footprints() -> Array[Rect2]:
 	for structure in structures:
 		rects.append(structure.rect())
 	return rects
+
+
+## Where a body of `radius` near `at` can stand: on the map and clear of
+## `rects`. Stepping out of one may step into another, so it goes round a few times.
+func _clear_spot(at: Vector3, radius: float, rects: Array[Rect2]) -> Vector3:
+	var blockers := rects
+	at = Map.clamp_to_bounds(at)
+	for pass_number in 3:
+		for rect in blockers:
+			at = Map.clamp_to_bounds(Placement.way_out(rect, at, radius + 0.5))
+	return at
 
 
 ## The live Supply Depots of `side`: where its trucks unload (issue #3).
@@ -165,8 +176,9 @@ func _physics_process(delta: float) -> void:
 	_tick += 1
 
 
-## Fires `shooter`'s Weapon at `target`. The shot lands after the Weapon's shot delay.
-func fire(shooter: Unit, target: Node3D) -> void:
+## Fires `shooter`'s Weapon at `target`. The shot lands after the Weapon's shot delay. The
+## shooter is an armed Unit or the Defence Turret.
+func fire(shooter: Node3D, target: Node3D) -> void:
 	var shot := Shot.new(shooter, target)
 	if human.vision.sees(shooter.global_position):
 		shot.tracer = _draw_tracer(shooter.global_position, target.global_position)
@@ -224,6 +236,13 @@ func _scan_targets() -> void:
 		if unit.side not in enemies:
 			enemies[unit.side] = enemies_of(unit.side)
 		unit.scan(enemies[unit.side])
+	for i in structures.size():
+		var structure := structures[i]
+		if not structure.is_armed() or (_tick + i) % SCAN_TICKS != 0:
+			continue
+		if structure.side not in enemies:
+			enemies[structure.side] = enemies_of(structure.side)
+		structure.scan(enemies[structure.side])
 
 
 ## Every live Unit and Structure not on `side`.
@@ -273,7 +292,7 @@ class Shot:
 	## The line drawn for the shot, if the human Side saw it fired.
 	var tracer: MeshInstance3D
 
-	func _init(shooter: Unit, p_target: Node3D) -> void:
+	func _init(shooter: Node3D, p_target: Node3D) -> void:
 		target = p_target
 		weapon = shooter.type.weapon
 		side = shooter.side
