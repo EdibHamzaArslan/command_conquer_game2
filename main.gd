@@ -1,6 +1,7 @@
 extends Node
-## Entry point. Until Command Posts and production exist, it seeds each Side with a few
-## Rifle Squads near its Command Post position (issue #13) so the Skirmish is playable.
+## Entry point: sets up both bases (Command Post and starting Supply, issues #3, #4) and, until
+## the AI exists, seeds each Side with a few Rifle Squads in front of its Command Post so there
+## is something to fight.
 
 const RIFLE_SQUAD := preload("res://units/types/rifle_squad.tres")
 
@@ -8,9 +9,10 @@ const RIFLE_SQUAD := preload("res://units/types/rifle_squad.tres")
 
 
 func _ready() -> void:
-	_seed(_skirmish.blue, Vector3(40, 0, 128))
-	_seed(_skirmish.red, Vector3(216, 0, 128))
-	($Skirmish/Camera as RtsCamera).focus = Vector3(48, 0, 128)
+	_skirmish.set_up_bases()
+	_seed(_skirmish.blue, Map.BLUE_BASE + Vector3(12, 0, 0))
+	_seed(_skirmish.red, Map.RED_BASE - Vector3(18, 0, 0))
+	($Skirmish/Camera as RtsCamera).focus = Map.BLUE_BASE + Vector3(12, 0, 0)
 
 
 func _seed(side: Side, around: Vector3) -> void:

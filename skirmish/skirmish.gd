@@ -102,7 +102,11 @@ func place_structure(side: Side, type: StructureType, at: Vector3) -> Structure:
 
 ## A Unit of `type` comes out of `structure`'s exit. A gatherer starts gathering at once.
 func _bring_out(structure: Structure, type: UnitType) -> void:
-	var unit := spawn_unit(structure.side, type, structure.exit_point())
+	# Clear of the map's edge and of any Structure built against the exit.
+	var at := Map.clamp_to_bounds(structure.exit_point())
+	for other in structures:
+		at = Placement.way_out(other.rect(), at, type.radius + 0.5)
+	var unit := spawn_unit(structure.side, type, at)
 	if type.gathers:
 		unit.gather(null)
 
